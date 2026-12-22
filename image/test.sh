@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Boot the built image in QEMU and test it: a single node from first start to
 # power cut, with "cluster" three machines and what can go wrong with them, or
-# the USB installer writing Raitaro to a disk. The test image is built first
+# the installer writing Raitaro to a disk. "docker" runs it as a container. The test image is built first
 # (mkosi profile "test": the tests get full sudo). "import" moves a bbolt lnd
 # with a channel into a new node (raitaro wallet import). "cluster-apps" is
 # the cluster again, with apps that move. "storage" moves the data onto a RAID.
@@ -14,10 +14,14 @@ cd "$(dirname "$0")"
 cert=${RAITARO_SIGN_CERT:-keys/test-secureboot.crt}
 fp_env=(-e "RAITARO_EXPECTED_CERT_SHA256=$(openssl x509 -in "$cert" -outform DER | sha256sum | cut -d" " -f1)")
 if [[ ${1:-} == installer ]]; then
-  # The installer image carries the test seed; build it, then test it.
-  ./build-installer.sh test
+  # The ISO carries the test image that is in out/; "installer again" takes the ISO there, too.
+  [[ ${2:-} == again ]] || ./build-installer.sh test
   exec podman run --rm --privileged --security-opt label=disable -v "$PWD/..:/work" "${fp_env[@]}" \
-    raitaro-builder python3 /work/image/test/installer.py /work/image/out/raitaro-installer.qcow2
+    raitaro-builder python3 /work/image/test/installer.py "/work/image/out/raitaro_$(cat VERSION)-test.iso"
+fi
+if [[ ${1:-} == docker ]]; then
+  # Between two test images that are in out/ already.
+  exec test/docker.sh "${2:?from version}" "${3:?to version}"
 fi
 if [[ ${1:-} == upgrade ]]; then
   # Between two test images that are in out/ already, with a channel and all apps.

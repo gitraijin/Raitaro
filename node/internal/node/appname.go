@@ -111,6 +111,9 @@ func (n *Node) nodeAddress(ctx context.Context) string {
 			return vip // "" if nobody can say right now
 		}
 	}
+	if n.outside != "" {
+		return n.outside
+	}
 	for _, a := range Addresses() {
 		if ip := net.ParseIP(a); ip != nil && ip.To4() != nil {
 			return a

@@ -1,0 +1,37 @@
+# Raitaro with Docker. The address of this host goes into the file .env, then start it:
+#   echo "RAITARO_ADDRESS=$(hostname -I | cut -d' ' -f1)" > .env
+#   docker compose up -d
+#   docker compose logs -f        shows the address and the code to connect with
+# New versions are installed on Raitaro's own desktop; this container stays as it is.
+# The volume holds the node, its wallet and its channels: never remove it.
+services:
+  raitaro:
+    build: .
+    image: raitaro
+    container_name: raitaro
+    restart: unless-stopped
+    stop_grace_period: 5m # Lightning and the databases need time to close
+    devices: [/dev/kvm, /dev/net/tun]
+    cap_add: [NET_ADMIN, NET_RAW]
+    sysctls: { net.ipv4.ip_forward: 1 }
+    logging: { driver: json-file, options: { max-size: 5m, max-file: "2" } }
+    volumes: ["raitaro:/raitaro"] # or a folder on a big disk: /mnt/disk/raitaro:/raitaro
+    environment:
+      RAITARO_ADDRESS: ${RAITARO_ADDRESS:-}
+      RAITARO_DISK: "" # how much it may take, like 1000G; empty: nine tenths of the free space
+      RAITARO_MEMORY: "" # in MB; empty: half of the memory, 4096 to 16384
+      RAITARO_CPUS: ""
+      RAITARO_SSH_KEY: "" # a public key, for ssh -p 2222 raitaro@ADDRESS-OF-THIS-HOST
+    ports:
+      - "443:443" # the desktop
+      - "9735:9735" # Lightning
+      - "2222:22"
+      # Ports of apps, as far as you use them:
+      - "8443:8443" # ThunderHub
+      - "23000:23000" # BTCPay Server
+      - "50001:50001" # Fulcrum (Electrum)
+      - "50002:50002"
+      # - "4080:4080" # mempool
+      # - "8889:8889" # LNDg
+volumes:
+  raitaro:

@@ -6,7 +6,8 @@ STATE = pathlib.Path("/work/image/test/state")
 
 class VM:
     def __init__(self, name, image, size="60G", ram=4096, ssh=2222, web=4443, lan=None,
-                 firmware="OVMF_CODE_4M.fd", tpm=False, extra_disks=None, boot_disk=None):
+                 firmware="OVMF_CODE_4M.fd", tpm=False, extra_disks=None, boot_disk=None,
+                 iso=None, usb=False):
         self.dir = STATE / name
         shutil.rmtree(self.dir, ignore_errors=True)
         self.dir.mkdir(parents=True)
@@ -22,7 +23,14 @@ class VM:
         # gives it an empty disk to write Raitaro to); boot_disk starts from a
         # disk that already exists instead of a fresh copy of an image.
         self.extra_disks = [str(p) for p in (extra_disks or [])]
-        if boot_disk:
+        # iso: the installer, as a disc or as a stick, next to an empty disk.
+        # The disk has a place in the boot order from the start: the firmware puts one that
+        # was empty at first behind its own shell.
+        self.iso, self.usb, self.first = iso, usb, ",bootindex=1" if iso else ""
+        if iso:
+            self.disk = self.dir / "disk.qcow2"
+            sh("qemu-img", "create", "-q", "-f", "qcow2", self.disk, size)
+        elif boot_disk:
             self.disk = pathlib.Path(boot_disk)
         else:
             self.disk = self.dir / "disk.qcow2"
@@ -51,15 +59,20 @@ class VM:
                    "-device", "tpm-tis,tpmdev=tpm0"]
         else:
             tpm = []
+        medium = []
+        if self.iso:
+            medium = ["-drive", f"if=none,id=medium,format=raw,readonly=on,file={self.iso}", "-device",
+                      *(["qemu-xhci", "-device", "usb-storage,drive=medium,bootindex=0"] if self.usb else ["ide-cd,drive=medium,bootindex=0"])]
         self.proc = subprocess.Popen([str(a) for a in (
             "qemu-system-x86_64", "-machine", "q35,accel=kvm", "-cpu", "host", "-smp", 4, "-m", self.ram,
             "-uuid", f"5f0c2a52-0c1e-4c1b-9d0a-7a1f1d7e2b{getattr(self, 'n', 1):02}",
             "-drive", f"if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/{self.firmware}",
             "-drive", f"if=pflash,format=raw,file={self.dir}/vars.fd",
-            "-drive", f"if=virtio,format=qcow2,file={self.disk},discard=unmap,cache=unsafe",
+            "-drive", f"if=none,id=disk,format=qcow2,file={self.disk},discard=unmap,detect-zeroes=unmap,cache=unsafe",
+            "-device", f"virtio-blk-pci,drive=disk{self.first}",
             *(x for ed in self.extra_disks
               for x in ("-drive", f"if=virtio,format=qcow2,file={ed},discard=unmap,detect-zeroes=unmap,cache=unsafe")),
-            *nic, *tpm,
+            *medium, *nic, *tpm,
             "-smbios", f"type=11,value=io.systemd.credential.binary:raitaro.ssh_key={cred}",
             "-device", "virtio-rng-pci", "-vga", "std", "-display", "none",
             "-serial", f"file:{self.dir}/serial.log",

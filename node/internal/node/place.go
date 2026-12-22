@@ -50,6 +50,7 @@ type placement struct {
 	Stopped  bool   `json:"stopped,omitempty"`
 	Restarts int64  `json:"restarts,omitempty"`
 	Pkg      string `json:"pkg,omitempty"`     // an added app: the version, by its sum
+	Image    string `json:"image,omitempty"`   // an app of the image: what somebody took as an update, see imageapps.go
 	From     int    `json:"from,omitempty"`    // the member that still has the data; fetched before the app starts
 	Fresh    bool   `json:"fresh,omitempty"`   // start without what a member that is gone still has
 	Reach    string `json:"reach,omitempty"`   // lan or tailnet, see reachAccess
@@ -291,7 +292,8 @@ func (n *Node) reconcilePlacement(ctx context.Context, c *Cluster, s seen, a api
 		p.From = incompleteFrom(p.ID)
 		log.Printf("app %s: waiting for the rest of its data", p.ID)
 		return n.publish(ctx, c, p)
-	case p.Pkg != "" && installedSum(p.ID) != p.Pkg || exists(installMark(p.ID)) || setupStale(p.ID):
+	case p.Pkg != "" && installedSum(p.ID) != p.Pkg || exists(installMark(p.ID)) || setupStale(p.ID),
+		p.Image != "" && !isPackage(p.ID) && appSum(p.ID) != p.Image && ownImageSum(p.ID) == p.Image:
 		action = "update"
 	case run && p.From == c.Self:
 		p.From = 0 // it is back where its data is
@@ -512,7 +514,7 @@ func (n *Node) placeAction(ctx context.Context, c *Cluster, a api.App, action st
 				return err
 			}
 			p.Stopped, p.Restarts, p.Pkg, p.From, p.Reach, p.Host, p.Allow, p.Devices, p.Gate = false, 0, "", 0, "", "", "", "", ""
-			p.Fresh = false
+			p.Fresh, p.Image = false, ""
 			if a.Added {
 				p.Pkg = storedSum(a.ID)
 			}
@@ -557,6 +559,8 @@ func (n *Node) placeAction(ctx context.Context, c *Cluster, a api.App, action st
 	case "restart":
 		p.Stopped = false
 		p.Restarts = max(time.Now().UnixMilli(), p.Restarts+1)
+	case "update": // of the image; each machine that has the app does it
+		p.Image = ownImageSum(a.ID)
 	case "remove":
 		p.Mode, p.On, p.Stopped = modeGone, nil, false
 	}

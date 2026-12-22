@@ -34,22 +34,24 @@ const (
 type Release struct {
 	Version string            `json:"version"`
 	Time    int64             `json:"time"`
-	Notes   map[string]string `json:"notes,omitempty"` // language -> a few lines
-	Files   []Part            `json:"files"`           // the system, its hashes and the boot image
+	Notes   map[string]string `json:"notes,omitempty"`  // language -> a few lines
+	Files   []Part            `json:"files"`            // the system, its hashes and the boot image
+	Images  []Part            `json:"images,omitempty"` // whole ones for a new machine: a disk, the installer
 }
 
-// Part is one file, packed with gzip.
+// Part is one file, packed with gzip. An image is not: it has no Raw and RawSum.
 type Part struct {
 	Name   string `json:"name"` // of the packed file, next to the list
 	Size   int64  `json:"size"`
 	Sum    string `json:"sum"`
-	Raw    int64  `json:"raw"` // unpacked
-	RawSum string `json:"raw_sum"`
+	Raw    int64  `json:"raw,omitempty"` // unpacked
+	RawSum string `json:"raw_sum,omitempty"`
 }
 
 var (
 	versionRe = regexp.MustCompile(`^[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,5}(-test)?$`)
 	nameRe    = regexp.MustCompile(`^raitaro_[0-9A-Za-z._-]{1,100}\.gz$`)
+	imageRe   = regexp.MustCompile(`^raitaro_[0-9]+\.[0-9]+\.[0-9]+(-test)?\.(qcow2|iso)$`)
 	langRe    = regexp.MustCompile(`^[a-z]{2}$`)
 )
 
@@ -89,6 +91,11 @@ func parse(list []byte) (*Release, error) {
 	for _, p := range r.Files {
 		if !nameRe.MatchString(p.Name) || strings.Contains(p.Name, "..") || p.Size <= 0 || p.Size > maxFile || p.Raw <= 0 || p.Raw > maxFile || !sum(p.Sum) || !sum(p.RawSum) {
 			return nil, errors.New("the release has a bad file")
+		}
+	}
+	for _, p := range r.Images {
+		if !imageRe.MatchString(p.Name) || p.Size <= 0 || p.Size > maxFile || !sum(p.Sum) || p.Raw != 0 || p.RawSum != "" {
+			return nil, errors.New("the release has a bad image")
 		}
 	}
 	for lang, text := range r.Notes {

@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,7 +51,8 @@ var LogUnits = map[string]string{
 }
 
 type Node struct {
-	usage   usage // resources.go
+	outside string // see OutsideAddress
+	usage   usage  // resources.go
 	Version string
 
 	Gatekeeper Gatekeeper // set before it runs, see appgate.go
@@ -585,6 +587,19 @@ func ramMB() int {
 	return int(si.Totalram * uint64(si.Unit) / (1 << 20))
 }
 
+// OutsideAddress is set where the machine cannot see how it is reached, because it
+// stands behind another one: as a container (container/start.sh hands it over).
+func (n *Node) OutsideAddress(a string) error {
+	a = strings.TrimSpace(a)
+	if net.ParseIP(a) == nil && !outsideRe.MatchString(a) {
+		return fmt.Errorf("%q is no address", a)
+	}
+	n.outside = a
+	return nil
+}
+
+var outsideRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]{0,250}[a-z0-9])?$`)
+
 // Addresses lists where a browser in the same network can reach the node,
 // IPv4 first. The bridges of the apps and the tunnel between the machines of a
 // cluster lead nowhere from there.
@@ -618,6 +633,9 @@ func (n *Node) Status(ctx context.Context) api.Status {
 		Version: n.Version, Setup: n.Setup(),
 		Uptime: int64(sysinfo().Uptime), Addresses: Addresses(), DataReady: dataReady(),
 		Problems: []string{}, Services: []api.Service{},
+	}
+	if n.outside != "" {
+		s.Addresses = []string{n.outside}
 	}
 	s.Configured = s.Setup != nil
 	s.DiskTotal, s.DiskFree = disk()

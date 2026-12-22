@@ -24,9 +24,7 @@ machines and get a node that survives the loss of any one of them.
 - Partitions: ESP, system A, system B, small state partition, data.
 - Updates go to the inactive system slot, and fall back if the node is not
   healthy after the reboot.
-- Same image for VM (qcow2) and bare metal (USB installer).
-- Container: last, as a system container (LXC/Incus). No LUKS, boot screen or
-  A/B slots there.
+- Same image for VM (qcow2), bare metal (ISO) and Docker (a VM in a container).
 
 ### Updates
 
@@ -68,18 +66,47 @@ next one begins when the one before is back and healthy. If one fails, it goes
 back to its old system and the update stops. The files come through Tor once
 and from machine to machine after that (port 7448 inside WireGuard).
 
-To publish: `raitaro update make out/raitaro_0.4.0 DIR --key KEY --notes DIR`
-writes the folder for the web server; `latest.json` is written last.
+An update also brings newer versions of the apps that are part of the image. What
+is installed stays as it is until somebody takes them, in the store or with
+`raitaro app update ID`: an app that has changed its data may not run on the
+system before, so this waits until the new system is there to stay.
 
-### The USB installer
+### The installer (ISO)
 
-The same image builds as a bootable USB stick: a small system carrying the
-release's disk image -- the seed -- and the tool that writes it. Boot the
-stick, run `raitaro-install`, and the seed is copied to the target disk; the
-first boot of that disk grows it, adds the state and data partitions, and
-brings the machine up. Installing is a copy, so a power cut leaves an
-incomplete copy to run again, never a broken system. Encryption is not chosen
-here -- it stays a setup choice after the first boot.
+`image/build-installer.sh` puts the release's disk image -- the seed -- onto an
+ISO, for a USB stick, a disc or a virtual machine. Its own system is one signed
+boot image that runs from memory (2 GB are enough), so the stick is only read.
+The screen lists the disks, asks, writes the seed and checks its sum; the sum
+lies in the signed part, so nobody can swap the seed on the stick. The first
+boot of the disk grows it, adds the state and data partitions, and brings the
+machine up. Installing is a copy: a power cut leaves an incomplete copy to run
+again, never a broken system. Encryption is not chosen here -- it stays a setup
+choice after the first boot. From then on the machine updates itself like any
+other; the stick is not needed again.
+
+### Docker
+
+`container/` runs the unchanged image in a small virtual machine inside a
+container. A system container would need `--privileged`, the host's kernel and
+updates of its own kind. This way everything stays as tested: the sealed
+system, the firewall, the A/B update with its way back. The container needs
+`/dev/kvm`, `/dev/net/tun` and two network capabilities.
+
+At the first start `start.sh` loads the newest release, checks its signature
+with the certificate that is built in, and makes the disk in the volume. After
+that it never touches the system: **new versions are installed by Raitaro
+itself**, the container goes on running. All ports lead to the machine with the
+visitor's address kept, since the firewall decides by it. `docker stop` shuts
+the machine down in order. It is for a single node: in a cluster the machines
+must reach each other at their own addresses.
+
+### Publishing
+
+`scripts/make-release.sh OUT --key KEY --cert CERT` writes the folder for the
+web server from what was built: the parts for updates, the qcow2, the ISO, the
+files for Docker, checksums, and the signed list (`latest.json`), which names
+them all. `raitaro.iso`, `raitaro.qcow2` and `raitaro-docker.tar.gz` always lead
+to the newest version. On the server the list has to change last.
 
 ### Login and sudo
 
@@ -537,9 +564,9 @@ are MIT: reuse is possible with their notice.
 2. Cluster: three test VMs, then two plus witness, and the failure tests above.
 3. Web setup: full/prune, choices (node software, Electrum server, versions),
    wallet, backup, cluster join.
-4. LUKS/TPM modes and the USB installer.
+4. LUKS/TPM modes and the installer.
 5. App store and MCP.
-6. Container.
+6. Docker.
 
 ## Watchtower
 

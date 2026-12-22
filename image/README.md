@@ -7,11 +7,15 @@ and stays for small amounts.
 
 ```bash
 ./build.sh          # out/raitaro_<version>.qcow2; needs podman
+RAITARO_SIGN_KEY=.. RAITARO_SIGN_CERT=.. ./build-installer.sh   # out/raitaro_<version>.iso
 ./build.sh test     # the test image: out/raitaro_<version>-test.qcow2, full sudo for the tests
 ./test.sh           # builds the test image, boots it in QEMU, tests one node; needs podman and /dev/kvm
 ./test.sh cluster   # three machines, a Lightning peer, payments, failures (~30 min)
 ./test.sh update    # A/B update chain over every -test set in out/: bounded ESP,
                     # slot by UUID, one ESP-full abort with rollback (~30-45 min)
+./test.sh installer # the ISO as a disc and as a stick: install, then start the machine
+./test.sh upgrade FROM TO   # a node in use, with a channel and all apps, to another version and back
+./test.sh docker FROM TO    # the container: first start, update inside, stop, new container
 cd ../node && go test ./...
 ```
 
@@ -22,6 +26,8 @@ cd ../node && go test ./...
 | `mkosi.profiles/`, `mkosi.test/` | the test build (profile `test`): full sudo for the image tests |
 | `mkosi.postinst.chroot` | users with fixed numbers, removes keys made while building |
 | `fetch.sh` | Bitcoin Core and lnd, signatures checked, versions from `install/versions.env` |
+| `installer/` | the system on the ISO that writes Raitaro to a disk |
+| `../container/` | Raitaro for Docker |
 | `builder/` | the build container, with the boot splash |
 | `test/` | boot test, cluster test (`lan.py` is a switch with cables to pull), A/B update chain (`abupdate.py`) |
 | `../node/` | `raitarod` (service), `raitaro` (command line and console) |
@@ -42,6 +48,9 @@ virt-install --name raitaro-test --memory 4096 --vcpus 4 --osinfo debian13 \
 The screen then shows the QR code. For ssh, hand over a key with
 `raitaro ssh-key add` or as systemd credential `raitaro.ssh_key` (see
 `test/vm.py`). User `raitaro`, keys only.
+
+For a real machine, write the ISO to a USB stick (`dd if=raitaro_0.4.0.iso of=/dev/sdX bs=4M
+conv=fsync`), start from it and choose the disk. For Docker see `../container/compose.yaml`.
 
 ## Not there yet
 

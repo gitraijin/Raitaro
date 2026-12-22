@@ -70,11 +70,17 @@ func run() error {
 	})
 }
 
-// importKey takes an ssh key the VM host passed as a systemd credential.
+// importKey takes an ssh key the VM host passed as a systemd credential, and the
+// address it is reached by, if that is not its own.
 func importKey(n *node.Node) error {
 	dir := os.Getenv("CREDENTIALS_DIRECTORY")
 	if dir == "" {
 		return nil
+	}
+	if a, err := os.ReadFile(filepath.Join(dir, "raitaro.address")); err == nil {
+		if err := n.OutsideAddress(string(a)); err != nil {
+			log.Print(err) // it is only shown to people
+		}
 	}
 	key, err := os.ReadFile(filepath.Join(dir, "raitaro.ssh_key"))
 	if errors.Is(err, os.ErrNotExist) {

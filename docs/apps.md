@@ -142,7 +142,8 @@ somebody you do not trust at all does not belong on a node with money.
 `store/` holds packages like the one above; the image has them under
 `/opt/raitaro/store`. They are only offered until somebody installs one, and they run
 in the same box as anybody else's. An installed one keeps its version until the user
-takes the newer one of the image (`raitaro app update <id>`), so **every change to a
+takes the newer one of the image (`raitaro app update <id>`, as with the apps that are part
+of the image), so **every change to a
 package needs a higher version**, also one of its compose file only (`3.3.2-1`).
 Images are pinned by digest, to releases that are at least two weeks old.
 

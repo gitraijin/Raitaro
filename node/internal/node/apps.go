@@ -160,6 +160,7 @@ func (n *Node) localApps(ctx context.Context) ([]api.App, error) {
 	n.appMu.Unlock()
 	_, err := os.Stat(macaroonDir(s.Network) + "/admin.macaroon")
 	list := listApps(appsDir, appConfigRoot, secretsDir, s, err == nil)
+	offerImageApps(list)
 	added := listApps(packagesDir, appConfigRoot, secretsDir, s, err == nil)
 	added = withShipped(added, listApps(shippedDir, appConfigRoot, secretsDir, s, err == nil))
 	added = withStores(added, readStoreConf(), func(e storeEntry) []api.App {
@@ -355,7 +356,12 @@ func (n *Node) AppAction(ctx context.Context, id, action string, r api.AppReques
 		if a.Update == "" {
 			return fmt.Errorf("there is no newer version of %s", a.Name)
 		}
-		return n.addShipped(ctx, id, a.Store)
+		if a.Added {
+			return n.addShipped(ctx, id, a.Store)
+		}
+		if c == nil {
+			return n.startApp(id, action, a.Running)
+		}
 	}
 	if action == "install" && a.Shipped {
 		if err := n.addShipped(ctx, id, a.Store); err != nil {
@@ -426,7 +432,7 @@ func (n *Node) startApp(id, action string, run bool) error {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), limit)
 		defer cancel()
-		before := installedSum(id)
+		before := appSum(id)
 		err := n.runApp(ctx, id, action, run)
 		n.appMu.Lock()
 		defer n.appMu.Unlock()
@@ -437,7 +443,7 @@ func (n *Node) startApp(id, action string, run bool) error {
 		} else {
 			log.Printf("app %s: %s done", id, action)
 			// An "update" is also how a changed setting gets into place: no news.
-			if run && (action == "install" || action == "move" || action == "update" && installedSum(id) != before) {
+			if run && (action == "install" || action == "move" || action == "update" && appSum(id) != before) {
 				note(api.Notice{Kind: "app-done", App: id, Action: action})
 			}
 			delete(n.appJobs, id)
@@ -624,6 +630,11 @@ func (n *Node) installApp(ctx context.Context, id string, run bool) error {
 			n.appPhase(id, "download", (float64(i)+f)/float64(len(list)))
 		})
 		if err != nil {
+			return err
+		}
+	}
+	if !isPackage(id) {
+		if err := MarkImageApp(id); err != nil {
 			return err
 		}
 	}

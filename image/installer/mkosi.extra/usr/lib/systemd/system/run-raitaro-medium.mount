@@ -1,0 +1,12 @@
+# The stick or disc the installer came on, with the seed image.
+[Unit]
+# Not one of the local file systems: without the medium the rest still starts.
+DefaultDependencies=no
+Conflicts=umount.target
+Before=umount.target
+
+[Mount]
+What=/dev/disk/by-label/RAITARO
+Where=/run/raitaro/medium
+Type=iso9660
+Options=ro

@@ -49,6 +49,17 @@ func releaseMake(args []string) error {
 		fmt.Printf("  %s, %d MB\n", p.Name, p.Size/1e6)
 		r.Files = append(r.Files, p)
 	}
+	for _, end := range []string{".qcow2", ".iso"} { // for new machines, if they were built
+		p, err := copyPart(from+end, out)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		fmt.Printf("  %s, %d MB\n", p.Name, p.Size/1e6)
+		r.Images = append(r.Images, p)
+	}
 	if *notes != "" { // en.txt, de.txt, ...
 		names, _ := filepath.Glob(filepath.Join(*notes, "??.txt"))
 		for _, name := range names {
@@ -94,4 +105,22 @@ func packPart(from, out string) (p release.Part, err error) {
 	}
 	p.Sum, p.Size, err = release.Sum(to)
 	return p, err
+}
+
+func copyPart(from, out string) (p release.Part, err error) {
+	in, err := os.Open(from)
+	if err != nil {
+		return p, err
+	}
+	defer in.Close()
+	p.Name = filepath.Base(from)
+	to, err := os.Create(filepath.Join(out, p.Name))
+	if err != nil {
+		return p, err
+	}
+	defer to.Close()
+	if p.Sum, p.Size, err = release.Sum(io.TeeReader(in, to)); err != nil {
+		return p, err
+	}
+	return p, to.Close()
 }

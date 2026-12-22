@@ -122,6 +122,9 @@ func appCmd(args []string) error {
 	case "install", "start", "stop", "restart", "logs", "status", "update", "dump":
 		// The node service does it for added apps, and in a cluster, where
 		// every machine has a part in it.
+		if id != "" && action == "update" {
+			return appCall(id, action, api.AppRequest{})
+		}
 		if id != "" && appByService(id) {
 			switch action {
 			case "logs":
@@ -132,9 +135,6 @@ func appCmd(args []string) error {
 			case "status":
 				return appStatus(id)
 			case "install", "start", "stop", "restart":
-				return appCall(id, action, api.AppRequest{})
-			}
-			if isAdded(id) && action == "update" {
 				return appCall(id, action, api.AppRequest{})
 			}
 			if isAdded(id) {
@@ -426,7 +426,10 @@ func appInstall(id string) error {
 	}
 	cmd := exec.Command("/bin/sh", script)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	return cmd.Run()
+	if err := cmd.Run(); err != nil {
+		return err
+	}
+	return node.MarkImageApp(id)
 }
 
 func appRun(action, id string) error {
@@ -448,7 +451,7 @@ func appRun(action, id string) error {
 	base := []string{"compose"}
 	if _, err := os.Stat(envFile); err == nil {
 		base = append(base, "--env-file", envFile)
-	} else if action == "start" || action == "restart" || action == "update" {
+	} else if action == "start" || action == "restart" {
 		return fmt.Errorf("%s is not installed yet: run raitaro app install %s", id, id)
 	}
 	compose := func(args ...string) error {
@@ -468,11 +471,6 @@ func appRun(action, id string) error {
 		return compose("ps")
 	case "logs":
 		return compose("logs", "--tail=100", "-f")
-	case "update":
-		if err := compose("pull"); err != nil {
-			return err
-		}
-		return compose("up", "-d")
 	case "dump":
 		// The app's own backup to stdout, as its app.yml names it
 		// ("dump: <service> <command>"), e.g. BTCPay's database.

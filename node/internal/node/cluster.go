@@ -247,6 +247,24 @@ func checkClusterNetwork(network string) error {
 	return nil
 }
 
+// membersForJoin waits until this machine itself is on record. Right after "cluster
+// init" it is not, and a machine that joined then got its number and pushed it out.
+// The new machine waits 30 seconds for the answer, so this must take less.
+func membersForJoin(self int, wait time.Duration, read func() ([]Member, int, error)) ([]Member, int, error) {
+	for end := time.Now().Add(wait); ; time.Sleep(min(time.Second, wait/10)) {
+		members, last, err := read()
+		if err == nil && slices.ContainsFunc(members, func(m Member) bool { return m.ID == self }) {
+			return members, last, nil
+		}
+		if time.Now().After(end) {
+			if err != nil {
+				return nil, 0, fmt.Errorf("the cluster cannot decide right now: %w", err)
+			}
+			return nil, 0, errors.New("the cluster is still starting, try again in a moment")
+		}
+	}
+}
+
 // AddMember is called on an existing member when a new machine presents a valid
 // invitation.
 func (n *Node) AddMember(ctx context.Context, r JoinRequest) (*JoinReply, error) {
@@ -268,9 +286,9 @@ func (n *Node) AddMember(ctx context.Context, r JoinRequest) (*JoinReply, error)
 	if !validWGKey(r.Key) || !slices.Contains([]string{"full", "prune", "witness"}, r.Role) {
 		return nil, errors.New("the join request is not valid")
 	}
-	members, last, err := readMembers(ctx, c)
+	members, last, err := membersForJoin(c.Self, 20*time.Second, func() ([]Member, int, error) { return readMembers(ctx, c) })
 	if err != nil {
-		return nil, fmt.Errorf("the cluster cannot decide right now: %w", err)
+		return nil, err
 	}
 	for _, m := range members {
 		if strings.EqualFold(m.Name, probe.Name) {

@@ -1,7 +1,7 @@
 package node
 
-// The USB installer. The seed image on the stick already carries the
-// partition table, the partition ids its boot image looks for, and the boot
+// The installer (image/build-installer.sh). The seed image on its stick or disc
+// already carries the partition table, the partition ids its boot image looks for, and the boot
 // loader, so putting Raitaro on a disk is a copy: write the seed, and the
 // first boot of that disk grows it and adds the state partitions
 // (systemd-repart). Nothing here reformats or relays out -- the copy is the
@@ -9,8 +9,13 @@ package node
 // interrupted copy simply did not finish, and the seed is written again.
 
 import (
+	"bufio"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,12 +23,19 @@ import (
 	"strings"
 )
 
-// Where the installer keeps the seed image it writes. build.sh stages it
-// there; a test or an unusual setup can point elsewhere with the seed option.
-const seedImage = "/usr/share/raitaro/seed.raw"
+// The seed lies on the medium. Its sum lies in the installer itself, which is
+// signed: a medium somebody changed is found out.
+const (
+	mediumDir = "/run/raitaro/medium"
+	seedImage = mediumDir + "/raitaro.raw.gz"
+	seedSum   = "/usr/share/raitaro/seed.sum" // of the unpacked image, then its size
+)
 
 // The partition types the installed disk must end up with.
 const partTypeESP = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b"
+
+// Reboot restarts the machine the installer runs on.
+func Reboot() error { return run("", "systemctl", "reboot") }
 
 // InstallOpts says where the seed comes from and what to do when the copy is
 // done.
@@ -40,7 +52,7 @@ func Install(disk string, opts InstallOpts) error {
 	if seed == "" {
 		seed = seedImage
 	}
-	sf, err := os.Stat(seed)
+	seedSize, want, err := seedFacts(seed, opts.Seed == "")
 	if err != nil {
 		return fmt.Errorf("the seed image %s is not there: %w", seed, err)
 	}
@@ -52,9 +64,9 @@ func Install(disk string, opts InstallOpts) error {
 	if err != nil {
 		return err
 	}
-	if size < sf.Size() {
+	if size < seedSize {
 		return fmt.Errorf("%s holds %s, but the seed needs %s",
-			dev, humanBytes(size), humanBytes(sf.Size()))
+			dev, humanBytes(size), humanBytes(seedSize))
 	}
 	if inUse := mountedPartitions(dev); len(inUse) > 0 {
 		return fmt.Errorf("%s is in use (%s); free it first", dev, strings.Join(inUse, ", "))
@@ -64,8 +76,11 @@ func Install(disk string, opts InstallOpts) error {
 			dev, humanBytes(size))
 	}
 	fmt.Printf("writing the Raitaro seed image to %s ...\n", dev)
-	copyErr := copyDisk(seed, dev)
+	copyErr := copyDisk(seed, dev, seedSize, want)
 	_ = exec.Command("sync").Run()
+	if errors.Is(copyErr, errSeed) {
+		return copyErr
+	}
 	// What is on the disk decides, not how the copy ended: some virtual
 	// disks complain about the final flush although every byte is there.
 	if err := verifyInstall(dev); err != nil {
@@ -79,9 +94,32 @@ func Install(disk string, opts InstallOpts) error {
 	}
 	fmt.Printf("%s is ready; reboot into it to finish.\n", dev)
 	if opts.Reboot {
-		return run("", "systemctl", "reboot")
+		return Reboot()
 	}
 	return nil
+}
+
+// errSeed: the copy went through, but it is not what the installer came with.
+var errSeed = errors.New("the image on this medium is damaged; nothing was installed")
+
+// seedFacts is the unpacked size of the seed and the sum it must have. A seed
+// named by hand has no sum.
+func seedFacts(seed string, own bool) (size int64, sum string, err error) {
+	fi, err := os.Stat(seed)
+	if err != nil {
+		return 0, "", err
+	}
+	if !own {
+		return fi.Size(), "", nil
+	}
+	data, err := os.ReadFile(seedSum)
+	if err != nil {
+		return 0, "", err
+	}
+	if n, _ := fmt.Sscan(string(data), &sum, &size); n != 2 || len(sum) != 64 {
+		return 0, "", errors.New(seedSum + " makes no sense")
+	}
+	return size, sum, nil
 }
 
 // minInstallSize is what the seed plus the partitions the first boot adds
@@ -136,7 +174,11 @@ func mountedPartitions(dev string) []string {
 			continue
 		}
 		src := filepath.Base(f[0])
-		if !strings.HasPrefix(src, name) || len(src) <= len(name) {
+		if src == name { // the medium itself, or a disk without partitions
+			out = append(out, f[0]+" on "+f[1])
+			continue
+		}
+		if !strings.HasPrefix(src, name) {
 			continue
 		}
 		rest := src[len(name):]
@@ -147,15 +189,62 @@ func mountedPartitions(dev string) []string {
 	return out
 }
 
-// copyDisk writes the seed over the disk, showing dd's progress.
-func copyDisk(seed, dev string) error {
-	cmd := exec.Command("dd", "if="+seed, "of="+dev, "bs=4M", "conv=fsync", "status=progress")
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("copying the seed: %w", err)
+// copyDisk writes the seed over the disk and shows how far it is. If the sum is
+// wrong, the partition table goes again: a damaged system must not start.
+func copyDisk(seed, dev string, size int64, want string) error {
+	f, err := os.Open(seed)
+	if err != nil {
+		return err
 	}
-	return nil
+	defer f.Close()
+	in := io.Reader(f)
+	if strings.HasSuffix(seed, ".gz") {
+		if in, err = gzip.NewReader(bufio.NewReaderSize(f, 1<<20)); err != nil {
+			return errSeed
+		}
+	}
+	out, err := os.OpenFile(dev, os.O_WRONLY, 0)
+	if err != nil {
+		return err
+	}
+	defer out.Close()
+	h, buf := sha256.New(), make([]byte, 4<<20)
+	done, shown := int64(0), int64(-1)
+	for {
+		n, err := io.ReadFull(in, buf)
+		if n > 0 {
+			h.Write(buf[:n])
+			if _, err := out.Write(buf[:n]); err != nil {
+				return fmt.Errorf("copying the seed: %w", err)
+			}
+			done += int64(n)
+			// What waits in memory is not on the disk: write it out as we go,
+			// or the last percent takes minutes.
+			if p := done * 100 / max(size, 1); p != shown && size > 0 {
+				shown = p
+				_ = out.Sync()
+				fmt.Printf("\r  %3d %%", min(p, 100))
+			}
+		}
+		if err == io.EOF || err == io.ErrUnexpectedEOF && n < len(buf) && done >= size {
+			break
+		}
+		if err != nil {
+			wipeStart(out)
+			return errSeed
+		}
+	}
+	fmt.Println()
+	if want != "" && (done != size || hex.EncodeToString(h.Sum(nil)) != want) {
+		wipeStart(out)
+		return errSeed
+	}
+	return out.Sync()
+}
+
+func wipeStart(out *os.File) {
+	_, _ = out.WriteAt(make([]byte, 1<<20), 0)
+	_ = out.Sync()
 }
 
 // verifyInstall reads back what was written: the disk must carry a partition
@@ -181,6 +270,31 @@ func verifyInstall(dev string) error {
 		}
 	}
 	return nil
+}
+
+// WaitMedium returns when the medium the installer came on is mounted, or
+// cannot be. A login can be faster than a slow stick: without this the seed is
+// missing, and the stick itself is offered as a disk to write to.
+func WaitMedium() {
+	if MediumDisk() == "" {
+		// The start joins one that is under way. An error shows as the seed that is not there.
+		_ = run("", "systemctl", "start", "run-raitaro-medium.mount")
+	}
+}
+
+// MediumDisk is the disk the installer itself came from, if it is one.
+func MediumDisk() string {
+	data, _ := os.ReadFile("/proc/mounts")
+	for _, line := range strings.Split(string(data), "\n") {
+		if f := strings.Fields(line); len(f) > 1 && f[1] == mediumDir {
+			name := filepath.Base(f[0])
+			if _, err := os.Stat("/sys/class/block/" + name + "/partition"); err == nil {
+				name = diskOfPartition(name)
+			}
+			return name
+		}
+	}
+	return ""
 }
 
 func humanBytes(n int64) string {

@@ -1,0 +1,21 @@
+[Unit]
+Description=Raitaro installer on %I
+Wants=run-raitaro-medium.mount
+After=run-raitaro-medium.mount systemd-vconsole-setup.service
+ConditionPathExists=/dev/%I
+Conflicts=getty@%i.service serial-getty@%i.service
+
+[Service]
+ExecStart=/usr/bin/raitaro-install --screen
+Restart=always
+RestartSec=1
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/%I
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+
+[Install]
+WantedBy=multi-user.target

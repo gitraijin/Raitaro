@@ -13,6 +13,7 @@ OUT = pathlib.Path("/work/image/out")
 FROM, TO = sys.argv[1:3]
 APPS = ("btcpay", "thunderhub", "fulcrum", "nwc", "monitoring", "blindbit")
 LOGIN = "test@example.com:upgrade-test-1"
+key = ""  # BTCPay takes the password on its API only until its next start
 passed, began = 0, time.time()
 
 
@@ -33,10 +34,11 @@ app = lambda args, t=1200, **k: vm.ssh(f"sudo raitaro app {args} 2>&1", timeout=
 chan = lambda: (ln("listchannels")["channels"] or [{}])[0]
 
 
-def http(port, path="/", host="127.0.0.1", login="", body=None, tls=False):
+def http(port, path="/", host="127.0.0.1", login="", token="", body=None, tls=False):
     """(status, body) as somebody on the machine gets it; the image has no curl."""
     head = [f"{'GET' if body is None else 'POST'} {path} HTTP/1.0", f"Host: {host}"]
     if login: head.append("Authorization: Basic " + base64.b64encode(login.encode()).decode())
+    if token: head.append("Authorization: token " + token)
     if body is not None: head += ["Content-Type: application/json", f"Content-Length: {len(body)}"]
     asks = base64.b64encode(("\r\n".join(head) + "\r\n\r\n" + (body or "")).encode()).decode()
     if tls: line = f"(echo {asks} | base64 -d; sleep 3) | timeout 20 openssl s_client -quiet -connect 127.0.0.1:{port} -servername {host} 2>/dev/null"
@@ -95,7 +97,7 @@ def secrets():
 
 
 def apps_answer(when):
-    who = lambda: json.loads(http(23000, "/api/v1/users/me", login=LOGIN)[1])["email"]
+    who = lambda: json.loads(http(23000, "/api/v1/users/me", token=key)[1])["email"]
     check(f"{when}: BTCPay knows its user", wait("btcpay", who, 300) == LOGIN.split(":")[0])
     tip = str(status()["bitcoin"]["blocks"])
     wait("nbxplorer", lambda: json.loads(http(23000, "/api/v1/health")[1])["synchronized"], 180)
@@ -139,9 +141,14 @@ def change(version):
     pending = ln("pendingchannels")
     check(f"{version}: nothing closed", not ln("closedchannels")["channels"]
           and not any(pending.get(k) for k in ("pending_force_closing_channels", "waiting_close_channels")), pending)
-    # Set up and started again by this version, as "raitaro app update" does.
+    # Set up and started again by this version. Up to 0.2.9 that was "install" once
+    # more, later it is "update".
     for a in APPS:
-        app(f"install {a}"); app(f"restart {a}")
+        if version.startswith("0.2."): app(f"install {a}"); app(f"restart {a}")
+        else: app(f"update {a}")
+    if not version.startswith("0.2."):
+        left = [a for a in APPS if "no newer version" not in app(f"update {a}", check=False)]
+        check(f"{version}: the updates of its apps were offered and are taken", not left, left)
     check(f"{version}: every app installed again over the old one", steady(names), containers())
     apps_answer(f"{version}, installed again")
     check(f"{version}: the NWC links are still there", vm.ssh("sudo raitaro nwc list") == before["nwc"])
@@ -172,16 +179,20 @@ def main():
     check("a channel, and payments both ways", True)
 
     for a in APPS: print(f"     {time.time() - began:5.0f}s {a}", flush=True); app(f"install {a}")
-    # Certificates by the names, as install-cert gets them.
+    # Certificates by the names, as install-cert gets them: from an authority. One that
+    # signed itself is what Raitaro makes when there is none, and it may replace that.
+    vm.ssh("openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN=test-ca -keyout /tmp/ca.key -out /tmp/ca.pem 2>/dev/null")
     for name in ("thunderhub", "btcpay", "nwc"):
-        vm.ssh(f"mkdir -p /tmp/{name} && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN={name}.raijinhub.com "
-               f"-addext subjectAltName=DNS:{name}.raijinhub.com -keyout /tmp/{name}/privkey.pem -out /tmp/{name}/fullchain.pem 2>/dev/null"
+        vm.ssh(f"mkdir -p /tmp/{name} && openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj /CN={name}.raijinhub.com -CA /tmp/ca.pem -CAkey /tmp/ca.key "
+               f"-addext subjectAltName=DNS:{name}.raijinhub.com -addext basicConstraints=critical,CA:FALSE -keyout /tmp/{name}/privkey.pem -out /tmp/{name}/fullchain.pem 2>/dev/null"
                f" && sudo install-cert /tmp/{name}")
     for a in APPS: app(f"start {a}")
     wait("btcpay", lambda: "synchronized" in http(23000, "/api/v1/health")[1], 300)
     email, password = LOGIN.split(":")
     made = http(23000, "/api/v1/users", body=json.dumps({"email": email, "password": password, "isAdministrator": True}))
     check("BTCPay has a user", made[0] in (200, 201) and email in made[1], made)
+    global key
+    key = json.loads(http(23000, "/api/v1/api-keys", login=LOGIN, body=json.dumps({"label": "test", "permissions": ["btcpay.user.canviewprofile"]}))[1])["apiKey"]
     vm.ssh("sudo raitaro nwc new kinko-test --budget 1000")
     check("every app runs", steady({n for n in containers()}), containers())
     print("     " + " ".join(sorted(containers())), flush=True)

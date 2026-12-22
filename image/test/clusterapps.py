@@ -121,6 +121,15 @@ def main():
     out = app(one, "place fulcrum two 2>&1", check=False) + app(one, "place nwc one 2>&1", check=False)
     check("Lightning apps stay with Lightning", "active machine" in out, out)
 
+    # An app of the image that was set up by an older Raitaro.
+    mark = lambda vm: vm.ssh("sudo cat /data/raitaro/apps/nwc/image", check=False)
+    new = mark(one)
+    for vm in (one, two): vm.ssh("echo 'older 0.0.1' | sudo tee /data/raitaro/apps/nwc/image")
+    app(one, "update nwc")
+    wait("both have the newer one", lambda: new and mark(one) == new == mark(two), 240)
+    wait("nwc runs", lambda: runs(one, "nwc"), 60)
+    check("an update of an app reaches every machine that has it, and it runs on one", not runs(two, "nwc"))
+
     # A planned switch loses nothing.
     before = looks(one); wallet = links(one)
     t = time.time(); one.ssh("raitaro cluster switchover two", timeout=180)

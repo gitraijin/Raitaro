@@ -24,7 +24,23 @@ small amounts. **A cluster runs on signet only**, joining one on mainnet is refu
 - Storage with RAID, backups, messages when something is wrong, graphics cards for apps.
 - **Command line** for everything: `raitaro help`.
 
-There is no image to download yet; it comes with the first release. Until then: build it yourself.
+## Get it
+
+[raijinhub.com](https://raijinhub.com/#raitaro-get) always has the newest version:
+
+- **ISO** for a PC or mini PC: write it to a USB stick, start from it, choose the disk.
+- **qcow2** for KVM, Proxmox and the like (UEFI).
+- **Docker** on a Linux host with KVM ([container/](container/)):
+
+  ```bash
+  curl -fsSL https://raijinhub.com/raitaro/release/raitaro-docker.tar.gz | tar -xz
+  cd raitaro-docker
+  echo "RAITARO_ADDRESS=$(hostname -I | cut -d' ' -f1)" > .env
+  docker compose up -d
+  ```
+
+All three are the same system, and it updates itself: a new version appears on the desktop, one click
+installs it, and it goes back by itself when the new one is not healthy.
 
 ## Layout
 
@@ -32,6 +48,7 @@ There is no image to download yet; it comes with the first release. Until then: 
 |---|---|
 | `node/` | `raitarod` (the service, with the web desktop) and `raitaro` (command line and console), in Go |
 | `image/` | the system image: build, signing, tests in QEMU |
+| `container/` | Raitaro for Docker |
 | `apps/` | the apps that come with the image; `store/` the packages it offers |
 | `docs/` | [architecture](docs/architecture.md), [apps](docs/apps.md), [limits](docs/limits.md) |
 | `examples/` | an app package to start from |
