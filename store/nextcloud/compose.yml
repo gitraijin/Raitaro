@@ -1,0 +1,53 @@
+services:
+  web:
+    image: docker.io/library/nextcloud:35.0.3-apache@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    mem_limit: 2g
+    environment:
+      MYSQL_HOST: db
+      MYSQL_DATABASE: nextcloud
+      MYSQL_USER: nextcloud
+      MYSQL_PASSWORD: ${RAITARO_SECRET}
+      REDIS_HOST: cache
+      NEXTCLOUD_ADMIN_USER: admin
+      NEXTCLOUD_ADMIN_PASSWORD: ${RAITARO_SECRET}
+      # By which name or address the node is reached only its owner knows.
+      NEXTCLOUD_TRUSTED_DOMAINS: "*"
+      PHP_UPLOAD_LIMIT: 16G
+    volumes:
+      - ./html:/var/www/html
+    # Nextcloud wants the way to the internet in its own settings.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        printf '%s\n' '#!/bin/sh' "php occ config:system:set proxy --value=$${http_proxy#http://}" 'php occ background:cron' > /docker-entrypoint-hooks.d/before-starting/raitaro.sh
+        chmod 755 /docker-entrypoint-hooks.d/before-starting/raitaro.sh
+        exec /entrypoint.sh apache2-foreground
+    depends_on:
+      db: { condition: service_healthy }
+  cron:
+    image: docker.io/library/nextcloud:35.0.3-apache@sha256:8b59ac6b521409e84ae084429f1cc9e4b381aa39d836ac38f7a03e9fb913fd9f
+    user: "33:33"
+    volumes:
+      - ./html:/var/www/html
+    entrypoint: [sh, -c]
+    command: ['while sleep 300; do [ ! -s config/config.php ] || php -f cron.php; done']
+    stop_grace_period: 1s
+    depends_on: [web]
+  cache:
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+  db:
+    image: docker.io/library/mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    stop_grace_period: 1m
+    command: [--transaction-isolation=READ-COMMITTED]
+    environment:
+      MARIADB_DATABASE: nextcloud
+      MARIADB_USER: nextcloud
+      MARIADB_PASSWORD: ${RAITARO_SECRET}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - ./db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      retries: 60

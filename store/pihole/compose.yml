@@ -1,0 +1,15 @@
+services:
+  web:
+    image: docker.io/pihole/pihole:2026.11.0@sha256:66c798d79a95c2691f280329c3611dba1746117c61c9f331907ca35a06a52778
+    environment:
+      FTLCONF_webserver_api_password: ${RAITARO_SECRET}
+      # Else it wants to put capabilities on its own files. Root in here has none.
+      DNSMASQ_USER: root
+      FTLCONF_webserver_port: "8080"
+      FTLCONF_dns_upstreams: ${RAITARO_DNS}
+      FTLCONF_dns_listeningMode: ALL
+      FTLCONF_ntp_ipv4_active: "false"
+      FTLCONF_ntp_ipv6_active: "false"
+      FTLCONF_ntp_sync_active: "false"
+    volumes:
+      - ./data:/etc/pihole

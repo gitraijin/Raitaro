@@ -1,0 +1,13 @@
+# An example of an app package, see docs/apps.md.
+#   raitaro app check examples/blockclock
+#   tar c -C examples blockclock | ssh raitaro@node raitaro app add -
+id: blockclock
+name: Block Clock
+version: 1.0.1
+author: RaijinHub
+description: The height of the chain in large digits, and how often it has looked. An example for people who make apps.
+needs: [bitcoind]
+cluster: follow
+open: http://{host}:3399/
+ports:
+  - { port: 3399, name: web, access: [lan, tailnet], to: "web:8000" }

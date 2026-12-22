@@ -1,0 +1,18 @@
+# Fulcrum (Electrum server) on the node's own bitcoind. Host network like
+# btcpay; the firewall opens 50001/50002 to the LAN and the tailnet only, Tor
+# publishes 50001 as an onion. The config (with the RPC password) is written
+# to /data by "raitaro app install fulcrum" (setup.sh). The image entrypoint
+# creates a self-signed cert in /data once.
+name: raitaro-fulcrum
+
+services:
+  fulcrum:
+    image: ${FULCRUM_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    user: "${FULCRUM_UID}:${FULCRUM_GID}"
+    command: ["Fulcrum", "/etc/fulcrum/fulcrum.conf"]
+    stop_grace_period: 5m
+    volumes:
+      - /data/apps/fulcrum:/data
+      - /data/raitaro/apps/fulcrum/fulcrum.conf:/etc/fulcrum/fulcrum.conf:ro

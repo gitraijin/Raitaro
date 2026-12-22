@@ -1,0 +1,28 @@
+[Unit]
+Description=Raitaro console on %I
+After=raitarod.service systemd-vconsole-setup.service
+Wants=raitarod.service
+ConditionPathExists=/dev/%I
+Conflicts=getty@%i.service serial-getty@%i.service
+
+[Service]
+User=raitaro-console
+Group=raitaro
+SupplementaryGroups=systemd-journal
+ExecStart=/usr/bin/raitaro console
+Restart=always
+RestartSec=1
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/%I
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

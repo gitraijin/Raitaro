@@ -1,0 +1,31 @@
+services:
+  clock:
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    user: "1000:1000"
+    stop_grace_period: 1s # a shell does not listen to the signal
+    environment:
+      BITCOIN: ${RAITARO_BITCOIN_URL}
+    volumes:
+      - ./data:/data
+    # $$ is a plain $: compose.yml knows only the variables of the node.
+    command:
+      - sh
+      - -c
+      - |
+        n=$$(cat /data/looks 2>/dev/null || echo 0)
+        while :; do
+          h=$$(wget -qO- --post-data '{"method":"getblockcount"}' "$$BITCOIN" | sed 's/.*"result":\([0-9]*\).*/\1/')
+          n=$$((n + 1))
+          echo $$n > /data/looks.new && mv /data/looks.new /data/looks
+          echo "<!doctype html><meta http-equiv=refresh content=10><title>Block Clock</title><body style='font:20vw/1 monospace;text-align:center'>$${h:-...}<p style='font-size:20px'>looks: $$n</p>" > /data/index.new
+          mv /data/index.new /data/index.html
+          sleep 2
+        done
+  web:
+    image: docker.io/library/busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028
+    user: "1000:1000"
+    stop_grace_period: 1s # a shell does not listen to the signal
+    command: ["httpd", "-f", "-p", "8000", "-h", "/www"]
+    volumes:
+      - ./data:/www:ro
+    depends_on: [clock]

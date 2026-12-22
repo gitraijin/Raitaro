@@ -1,0 +1,11 @@
+id: files
+name: Files
+version: 2.1.0-2
+author: FileBrowser Quantum
+description: Upload, sort, open and share files in the browser. Immich and Jellyfin on the same machine see the same folder.
+needs: [files]
+cluster: follow
+login: admin
+open: http://{host}:8085/
+ports:
+  - { port: 8085, name: web, access: [lan, tailnet], to: "web:80" }

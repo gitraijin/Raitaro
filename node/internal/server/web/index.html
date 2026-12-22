@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0b0d14">
+<title>Raitaro</title>
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="storm">
+<svg id="sprite" aria-hidden="true">
+  <symbol id="i-mark" viewBox="0 0 100 100"><path d="M50 10 L84.6 30 L84.6 70 L50 90 L15.4 70 L15.4 30 Z" fill="none" stroke="currentColor" stroke-width="7" stroke-linejoin="round"/><g fill="currentColor" stroke="none" transform="translate(47 51) scale(1.05)"><g transform="scale(-1 1)"><path fill-rule="evenodd" d="M-12 -18 H4 C11.5 -18 16 -14 16 -8 C16 -3 13 0.5 8.5 1.5 L18.5 18 H11 L2 2.5 H-5 V18 H-12 Z M-5 -12.5 V-3.5 H3.5 C7 -3.5 9.3 -5.3 9.3 -8 C9.3 -10.7 7 -12.5 3.5 -12.5 Z"/></g><rect x="5" y="-18" width="19" height="5.5"/></g></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M2.5 5h19M4.5 5v11.5h4.7V8M9.2 8v11h5.6V8M14.8 16.5h4.7V5"/></symbol>
+  <symbol id="i-cluster" viewBox="0 0 24 24"><path d="M12 2.6l3.6 2.1v4.2L12 11 8.4 8.900V4.700zM6.300 13l3.600 2.100v4.200l-3.600 2.100-3.600-2.100v-4.200zM17.700 13l3.600 2.100v4.200l-3.600 2.100-3.600-2.100v-4.200z"/></symbol>
+  <symbol id="i-bitcoin" viewBox="0 0 24 24"><path d="M8 5h5.500a3.400 3.400 0 0 1 0 6.900H8zM8 11.900h6.300a3.550 3.550 0 0 1 0 7.100H8zM6 5h2M6 19h2M10 2.600V5M13 2.600V5M10 19v2.400M13 19v2.400"/></symbol>
+  <symbol id="i-lightning" viewBox="0 0 24 24"><path d="M13.500 2.500L5 13.500h6L10 21.500 19 10h-6.200z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M3 7h9M17.500 7H21M3 17h3.500M12 17h9"/><circle cx="14.800" cy="7" r="2.600"/><circle cx="9.200" cy="17" r="2.600"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5.500 5.500l13 13M18.500 5.500l-13 13"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.500 5l-7 7 7 7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-open" viewBox="0 0 24 24"><path d="M8 16L18 6M10 6h8v8"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="M3 12h4l2.500-6.500 4.500 13 2.700-6.500H21"/></symbol>
+  <symbol id="i-chip" viewBox="0 0 24 24"><path d="M6.500 6.500h11v11h-11zM9.500 3v3.500M14.500 3v3.500M9.500 17.500V21M14.500 17.500V21M3 9.500h3.500M3 14.500h3.500M17.500 9.500H21M17.500 14.500H21"/></symbol>
+  <symbol id="i-files" viewBox="0 0 24 24"><path d="M3 6h6l2 2.500h10V19H3z"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M5 14.500l7-7 7 7"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9.500l7 7 7-7"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M5 17.500h14l-1.700-2.700V10a5.300 5.300 0 0 0-10.600 0v4.800zM10 20.300h4M12 4.700V2.800"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.500 12.500l5 5 10-11"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4L2.800 20h18.400zM12 10v4.500M12 17.300v.2"/></symbol>
+  <symbol id="i-glyph" viewBox="0 0 40 40"><g fill="currentColor" stroke="none" transform="translate(17 20)"><g transform="scale(-1 1)"><path fill-rule="evenodd" d="M-12 -18 H4 C11.5 -18 16 -14 16 -8 C16 -3 13 0.5 8.5 1.5 L18.5 18 H11 L2 2.5 H-5 V18 H-12 Z M-5 -12.5 V-3.5 H3.5 C7 -3.5 9.3 -5.3 9.3 -8 C9.3 -10.7 7 -12.5 3.5 -12.5 Z"/></g><rect x="5" y="-18" width="19" height="5.5"/></g></symbol>
+</svg>
+<p id="message" role="status" hidden></p>
+
+<main id="gate" hidden>
+  <header><svg><use href="#i-mark"/></svg> Raitaro <select id="lang" aria-label="Language"></select></header>
+  <section id="pair" hidden>
+    <h1 data-i18n="pair.title">Connect to your node</h1>
+    <p data-i18n="pair.hint">Enter the code from the node's screen.</p>
+    <form>
+      <label><span data-i18n="pair.code">Code</span> <input name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" required></label>
+      <button data-i18n="pair.connect">Connect</button>
+    </form>
+    <div id="ways"></div>
+  </section>
+
+  <section id="setup" hidden>
+    <h1 data-i18n="setup.title">Set up your node</h1>
+    <p data-i18n="setup.testbuild">This is a test build. Signet runs on coins without value; mainnet takes real bitcoin -- keep amounts small.</p>
+    <form>
+      <label><span data-i18n="setup.name">Name</span> <input name="name" value="Raitaro" maxlength="32" required></label>
+      <fieldset>
+        <legend data-i18n="setup.network">Network</legend>
+        <label class="choice"><input type="radio" name="network" value="signet" checked>
+          <span><b data-i18n="setup.net.signet.name">Signet</b> <span data-i18n="setup.net.signet.desc">Test coins, no value.</span></span></label>
+        <label class="choice"><input type="radio" name="network" value="mainnet">
+          <span><b data-i18n="setup.net.mainnet.name">Mainnet</b> <span data-i18n="setup.net.mainnet.desc">Real bitcoin. A test build -- keep amounts small.</span></span></label>
+        <label id="mainnet-wrap" hidden><input type="checkbox" name="accept_test_build">
+          <span data-i18n="setup.mainnet.confirm">I understand this is a test build on mainnet and keep amounts small.</span></label>
+      </fieldset>
+      <fieldset>
+        <legend data-i18n="setup.blocks">Blocks</legend>
+        <label class="choice"><input type="radio" name="chain" value="full" checked>
+          <span><b data-i18n="setup.chain.full.name">Full</b> <span data-i18n="setup.chain.full.desc">Keeps every block. Takes the most space.</span></span></label>
+        <label class="choice"><input type="radio" name="chain" value="prune">
+          <span><b data-i18n="setup.chain.prune.name">Prune</b> <span data-i18n="setup.chain.prune.desc">Checks every block but keeps only the newest ones.</span></span></label>
+      </fieldset>
+      <label id="gb" hidden><span data-i18n="setup.gb">Blocks to keep, in GB</span> <input name="prune_gb" type="number" min="5" max="500" value="50"></label>
+      <fieldset>
+        <legend data-i18n="setup.lightning">Lightning</legend>
+        <label class="choice"><input type="radio" name="lightning" value="lnd" checked>
+          <span><b data-i18n="setup.lt.lnd.name">lnd</b> <span data-i18n="setup.lt.lnd.desc">The tested one.</span></span></label>
+        <label class="choice"><input type="radio" name="lightning" value="cln">
+          <span><b data-i18n="setup.lt.cln.name">Core Lightning</b> <span data-i18n="setup.lt.cln.desc">Not part of the image yet. Channels cannot move from lnd to it later without closing them all.</span></span></label>
+      </fieldset>
+      <fieldset>
+        <legend data-i18n="setup.electrum">Electrum server</legend>
+        <label class="choice"><input type="radio" name="electrum" value="fulcrum" checked>
+          <span><b data-i18n="setup.el.fulcrum.name">Fulcrum</b> <span data-i18n="setup.el.fulcrum.desc">Fast. Needs every block (txindex), so the node must keep all of them.</span></span></label>
+        <label class="choice"><input type="radio" name="electrum" value="electrs">
+          <span><b data-i18n="setup.el.electrs.name">electrs</b> <span data-i18n="setup.el.electrs.desc">Small index, slower for big wallets. Needs a full node.</span></span></label>
+        <label class="choice"><input type="radio" name="electrum" value="electrumx">
+          <span><b data-i18n="setup.el.electrumx.name">ElectrumX</b> <span data-i18n="setup.el.electrumx.desc">Needs every block (txindex).</span></span></label>
+        <label class="choice"><input type="radio" name="electrum" value="none">
+          <span><b data-i18n="setup.el.none.name">None</b> <span data-i18n="setup.el.none.desc">The only way on a prune node.</span></span></label>
+        <label class="choice"><input type="radio" name="electrum" value="external">
+          <span><b data-i18n="setup.el.external.name">External</b> <span data-i18n="setup.el.external.desc">A server on another machine; also fits a prune node.</span></span></label>
+      </fieldset>
+      <fieldset>
+        <legend data-i18n="setup.bitcoin">Bitcoin node</legend>
+        <label class="choice"><input type="radio" name="bitcoin" value="core-32" checked>
+          <span><b data-i18n="setup.bt.core32.name">Core 32</b> <span data-i18n="setup.bt.core32.desc">The version this release tested; it gets the updates.</span></span></label>
+        <label class="choice"><input type="radio" name="bitcoin" value="core-31">
+          <span><b data-i18n="setup.bt.core31.name">Core 31</b> <span data-i18n="setup.bt.core31.desc">An older tested line. Going back is refused once the data format changed.</span></span></label>
+        <label class="choice"><input type="radio" name="bitcoin" value="own">
+          <span><b data-i18n="setup.bt.own.name">Own version</b> <span data-i18n="setup.bt.own.desc">Only with a signature check; your risk.</span></span></label>
+      </fieldset>
+      <fieldset>
+        <legend data-i18n="setup.encrypt">Disk encryption</legend>
+        <label class="choice"><input type="radio" name="encrypt" value="off" checked>
+          <span><b data-i18n="setup.enc.off.name">Off</b> <span data-i18n="setup.enc.off.desc">The plain machine. Protects against nothing.</span></span></label>
+        <label class="choice"><input type="radio" name="encrypt" value="tpm">
+          <span><b data-i18n="setup.enc.tpm.name">TPM</b> <span data-i18n="setup.enc.tpm.desc">Unlocks by itself when this machine boots. Protects a removed or discarded disk. The suggestion for cluster members.</span></span></label>
+        <label class="choice"><input type="radio" name="encrypt" value="tpm-pin">
+          <span><b data-i18n="setup.enc.tpmpin.name">TPM + PIN</b> <span data-i18n="setup.enc.tpmpin.desc">Also protects theft of the whole machine. Needs the PIN at every boot.</span></span></label>
+        <label class="choice"><input type="radio" name="encrypt" value="passphrase">
+          <span><b data-i18n="setup.enc.pass.name">Passphrase</b> <span data-i18n="setup.enc.pass.desc">Also protects theft of the whole machine. Needs the passphrase at every boot.</span></span></label>
+        <label id="encrypt-pass-wrap" hidden><span data-i18n="setup.enc.passphrase">Passphrase</span> <input name="encrypt_pass" type="password" autocomplete="new-password"></label>
+        <label id="encrypt-pin-wrap" hidden><span data-i18n="setup.enc.pin">PIN</span> <input name="encrypt_pin" type="password" autocomplete="off"></label>
+        <p data-i18n="setup.recovery.note">A recovery key is made either way and shown once.</p>
+      </fieldset>
+      <fieldset>
+        <legend data-i18n="upd.title">Updates of Raitaro</legend>
+        <label class="choice"><input type="checkbox" name="count" checked>
+          <span><b data-i18n="upd.count">Say which version asks</b> <span data-i18n="upd.count.text"></span></span></label>
+        <p data-i18n="upd.setup"></p>
+      </fieldset>
+      <button data-i18n="setup.start">Start the node</button>
+    </form>
+  </section>
+
+  <section id="recovery" hidden>
+    <h1 data-i18n="recovery.title">Your recovery key</h1>
+    <p data-i18n="recovery.hint">The disk is encrypted. Write this key down -- it is shown only now. With it you can open the disk when the machine cannot unlock by itself.</p>
+    <p id="recovery-key"></p>
+    <button id="recovery-done" data-i18n="recovery.done">I wrote it down</button>
+  </section>
+
+  <section id="seed" hidden>
+    <h1 data-i18n="seed.title">Write down these 24 words</h1>
+    <p data-i18n="seed.hint">They are your wallet. Use paper, keep the order. They are shown only now.</p>
+    <ol id="words"></ol>
+    <form>
+      <p data-i18n="seed.check">To check your notes, type these words:</p>
+      <div id="ask"></div>
+      <button data-i18n="seed.create">Create the wallet</button>
+    </form>
+  </section>
+</main>
+
+<nav id="rail" hidden>
+  <a href="#/" data-route="" id="rail-home"><svg><use href="#i-mark"/></svg><span data-i18n="nav.home">Home</span></a>
+  <div id="rail-pins"></div>
+  <div id="rail-end">
+    <button type="button" id="bell" aria-expanded="false" aria-controls="notices"><svg><use href="#i-bell"/></svg></button>
+    <time id="clock"></time>
+  </div>
+</nav>
+
+<main id="desk" hidden>
+  <header>
+    <h1 id="greet"></h1>
+    <p id="summary"></p>
+    <button type="button" id="find" class="quiet"><svg><use href="#i-search"/></svg><span data-i18n="find.title">Search</span><kbd>Ctrl K</kbd></button>
+  </header>
+  <ul id="alerts"></ul>
+  <div id="widgets"></div>
+  <div id="icons"></div>
+</main>
+
+<section id="window" aria-labelledby="window-title" tabindex="-1" hidden>
+  <header>
+    <a id="window-back" hidden><svg><use href="#i-back"/></svg></a>
+    <h1 id="window-title"></h1>
+    <a id="window-close" href="#/"><svg><use href="#i-close"/></svg></a>
+  </header>
+  <div id="window-body"></div>
+</section>
+
+<div id="menu" role="menu" hidden></div>
+<section id="notices" tabindex="-1" hidden></section>
+<div id="tip" aria-hidden="true" hidden></div>
+<dialog id="dialog"></dialog>
+
+<script src="i18n.js"></script>
+<script src="i18n-desk.js"></script>
+<script src="app.js"></script>
+<script src="cluster.js"></script>
+<script src="resources.js"></script>
+<script src="signin.js"></script>
+<script src="storage.js"></script>
+<script src="backup.js"></script>
+<script src="world.js"></script>
+<script src="bitcoin.js"></script>
+<script src="lightning.js"></script>
+<script src="update.js"></script>
+<script src="desk.js"></script>
+<script src="layout.js"></script>
+<script src="find.js"></script>
+</body>
+</html>

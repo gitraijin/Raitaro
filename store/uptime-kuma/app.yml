@@ -1,0 +1,10 @@
+id: uptime-kuma
+name: Uptime Kuma
+version: 2.5.13
+author: Uptime Kuma
+description: Looks after your websites, devices and services at home and on the internet, shows how they have been doing and tells you when one is down. Simpler than Prometheus. The first one to open it makes the account.
+needs: [network]
+cluster: follow
+open: http://{host}:3001/
+ports:
+  - { port: 3001, name: web, access: [lan, tailnet], to: "web:3001" }

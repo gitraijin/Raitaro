@@ -1,0 +1,20 @@
+body.terminal { margin: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #0b0d14; overflow: hidden; }
+#tabs { display: flex; gap: 4px; padding: 6px 8px 0; overflow-x: auto; flex: none; border-bottom: 1px solid var(--line, #2a2d3d); }
+#tabs a, #tabs button { flex: none; padding: .45rem .9rem; border: 0; border-radius: 9px 9px 0 0; background: none; color: var(--muted); font: inherit; text-decoration: none; cursor: pointer; white-space: nowrap; }
+#tabs [aria-current] { background: #1a1d2b; color: var(--paper, #f6f1e4); }
+#tabs .end { margin-left: .5rem; padding: 0 .25rem; opacity: .7; }
+#start { flex: 1; overflow: auto; width: 100%; max-width: 46rem; margin: 0 auto; padding: clamp(1rem, 4vw, 2.5rem); box-sizing: border-box; }
+#start[hidden], #keys[hidden] { display: none; }
+#start li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line, #2a2d3d); }
+#start li > div:first-child { flex: 1; min-width: 12rem; }
+#start ul { list-style: none; margin: 0; padding: 0; }
+#start small { display: block; color: var(--muted); }
+#start code { overflow-wrap: anywhere; }
+#screens { flex: 1; min-height: 0; position: relative; }
+#start:not([hidden]) + #screens { display: none; }
+.screen { position: absolute; inset: 6px 4px 4px 8px; }
+.screen[hidden] { display: none; }
+.ended { position: absolute; z-index: 5; right: 1rem; bottom: 1rem; display: flex; gap: .8rem; align-items: center; padding: .6rem .6rem .6rem 1rem; border-radius: 12px; background: #1a1d2b; }
+#keys { flex: none; display: flex; gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); overflow-x: auto; background: #141724; }
+#keys button { flex: 1 0 auto; min-width: 42px; min-height: 40px; padding: 0 .6rem; border: 0; border-radius: 8px; background: #252a3d; color: #f6f1e4; font: inherit; }
+#keys [aria-pressed=true] { background: var(--gold); color: var(--on); }

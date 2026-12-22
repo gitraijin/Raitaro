@@ -1,0 +1,10 @@
+# Without an auth key. The start script of the image gives up after a minute when
+# nobody has logged in; here "tailscale up" waits for as long as it takes.
+services:
+  tailscale:
+    init: true
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        (until tailscale --socket=/tmp/tailscaled.sock up --hostname="$$TS_HOSTNAME" --accept-dns=false; do sleep 5; done) &
+        exec tailscaled --socket=/tmp/tailscaled.sock --statedir=/var/lib/tailscale --port=41641

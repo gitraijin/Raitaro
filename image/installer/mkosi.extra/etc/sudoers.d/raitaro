@@ -1,0 +1,2 @@
+# The installer erases a disk; its user may do so without a password.
+raitaro ALL=(ALL) NOPASSWD: ALL

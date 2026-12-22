@@ -1,0 +1,43 @@
+# ThunderHub (lnd manager) behind Caddy for TLS. Host network like the other
+# apps. ThunderHub listens on 127.0.0.1:3000 only; Caddy serves it on :8443,
+# which the firewall opens to the tailnet only (it holds the admin macaroon,
+# so it never goes public). raitarod owns :443 (the node's own web app). The
+# certificate for the hostname is pushed (DNS-01, with
+# install-cert); the account file (with the login password, hashed by
+# ThunderHub on first start) is written by the app setup.
+name: raitaro-thunderhub
+
+services:
+  thunderhub:
+    image: ${THUNDERHUB_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    user: "${THUNDERHUB_UID}:${THUNDERHUB_GID}"
+    environment:
+      HOST: 127.0.0.1
+      PORT: "3000"
+      HOME: /config
+      ACCOUNT_CONFIG_PATH: /config/thubConfig.yaml
+      # Outside lookups (prices, fee estimates) go over Tor, the home IP stays hidden.
+      TOR_PROXY_SERVER: socks://127.0.0.1:9050
+      NO_VERSION_CHECK: "true"
+      DISABLE_LNMARKETS: "true"
+      THEME: dark
+      CURRENCY: sat
+    volumes:
+      - /data/apps/thunderhub/config:/config
+      # Copies of tls.cert + admin.macaroon (lnd's own folder is lnd-only).
+      - /data/apps/thunderhub/lnd:/lnd:ro
+
+  caddy:
+    image: ${CADDY_IMAGE}
+    container_name: raitaro-thunderhub-caddy
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      THUNDERHUB_HOST: ${THUNDERHUB_HOST}
+      BTCPAY_ADMIN_HOST: ${BTCPAY_ADMIN_HOST:-btcpay.raijinhub.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /data/apps/thunderhub/tls:/tls:ro
+      - /data/apps/thunderhub/caddy:/data

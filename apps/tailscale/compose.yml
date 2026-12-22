@@ -1,0 +1,32 @@
+# Tailscale as a container on the host network: tailscaled creates the
+# tailscale0 interface in the host's netns, like a host daemon would. The
+# state (machine and node keys) lives in /data/apps/tailscale and survives
+# re-installs. The auth key and the hostname come from the .env that
+# "raitaro app install tailscale" writes; see setup.sh.
+name: raitaro-tailscale
+
+services:
+  tailscale:
+    image: ${TS_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    environment:
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_HOSTNAME: ${TS_HOSTNAME}
+      # Kernel networking (the tailscale0 interface), not userspace: incoming
+      # tailnet traffic then arrives on tailscale0 and goes through the
+      # firewall, instead of being forwarded over loopback past it.
+      TS_USERSPACE: "false"
+      # A fixed port: the firewall opens 41641 for the incoming tailnet
+      # traffic. Without it the container picks a random port on every start
+      # and the firewall rule no longer matches. Should 41641 be taken,
+      # tailscaled falls back to a random port and the rule must follow.
+      TS_TAILSCALED_EXTRA_ARGS: "--port=41641"
+    volumes:
+      - /data/apps/tailscale:/var/lib/tailscale
+    stop_grace_period: 30s

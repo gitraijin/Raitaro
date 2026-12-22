@@ -1,0 +1,3 @@
+PARTLABEL=raitaro-var   /var   ext4   defaults,nosuid,nodev            0 2
+PARTLABEL=raitaro-data  /data  ext4   noatime,nosuid,nodev,nofail,x-systemd.growfs  0 2
+tmpfs                   /tmp   tmpfs  nosuid,nodev,size=50%            0 0

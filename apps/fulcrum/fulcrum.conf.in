@@ -1,0 +1,18 @@
+# Fulcrum config. "raitaro app install fulcrum" fills in the RPC password and
+# writes fulcrum.conf to /data/raitaro/apps/fulcrum, root-owned and outside
+# the container's writable mounts.
+bitcoind = 127.0.0.1:8332
+rpcuser = raitaro
+rpcpassword = @RPCPASS@
+tcp = 0.0.0.0:50001
+ssl = 0.0.0.0:50002
+# A private server: no peer discovery, not announced.
+peering = false
+announce = false
+# Database memory in MiB (Fulcrum 2.x has no separate sync cache any more).
+# The data dir comes from the image entrypoint (-D /data).
+db_mem = 2048
+# Public access can come through a proxy in the tailnet, so every user
+# shows up with the proxy's tailnet address: per-IP limits would hit all of them
+# together. The tailnet is exempt; the proxy has to limit per real client IP.
+subnets_to_exclude_from_per_ip_limits = 100.64.0.0/10

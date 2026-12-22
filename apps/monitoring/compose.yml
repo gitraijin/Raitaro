@@ -1,0 +1,58 @@
+# Monitoring: two exporters for a Prometheus on the tailnet and, with the
+# profile "logs", Alloy sending the journal to Loki. Host network like the
+# other apps; the firewall opens 9100 and 9256 to the tailnet only (app.yml),
+# Alloy's own web UI stays on loopback. Images, uids and the Loki profile
+# come from the .env that "raitaro app install monitoring" writes.
+name: raitaro-monitoring
+
+services:
+  node-exporter:
+    image: ${NODE_EXPORTER_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    user: "${MON_UID}:${MON_GID}"
+    read_only: true
+    command:
+      - --path.rootfs=/host
+      - --web.listen-address=:9100
+      # raitarod's own metrics: bitcoind, lnd, Electrum, app samples.
+      - --collector.textfile.directory=/host/run/raitaro-metrics
+    volumes:
+      - /:/host:ro,rslave
+
+  process-exporter:
+    image: ${PROCESS_EXPORTER_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    pid: host
+    user: "${MON_UID}:${MON_GID}"
+    read_only: true
+    command:
+      - -procfs=/host/proc
+      - -config.path=/etc/process-exporter.yml
+      - -web.listen-address=:9256
+      - -threads=false
+    volumes:
+      - /proc:/host/proc:ro
+      - /opt/raitaro/apps/monitoring/process-exporter.yml:/etc/process-exporter.yml:ro
+
+  alloy:
+    image: ${ALLOY_IMAGE}
+    profiles: [logs]
+    restart: unless-stopped
+    network_mode: host
+    user: "${MON_UID}:${MON_GID}"
+    group_add:
+      - "${JOURNAL_GID}"
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --storage.path=/data
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --disable-reporting
+    volumes:
+      - /data/apps/monitoring/alloy:/data
+      - /data/raitaro/apps/monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/log/journal:/var/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro

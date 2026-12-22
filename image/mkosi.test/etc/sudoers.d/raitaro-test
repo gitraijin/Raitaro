@@ -1,0 +1,3 @@
+# Test builds only (mkosi profile "test"): the image tests use sudo freely.
+# The product image does not have this file; its sudoers.d/raitaro is limited.
+raitaro ALL=(ALL) NOPASSWD: ALL

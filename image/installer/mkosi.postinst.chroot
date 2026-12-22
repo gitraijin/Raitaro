@@ -1,0 +1,19 @@
+#!/bin/bash
+# Runs inside the installer image after the packages are installed.
+set -euo pipefail
+
+# The ssh key the VM host hands over logs this user in; the installer erases a
+# disk, so this user may do so without a password.
+groupadd -g 880 raitaro 2>/dev/null || true
+id -u raitaro >/dev/null 2>&1 ||
+  useradd --system -u 880 -g 880 -M -d /var/lib/raitaro/admin -s /bin/bash raitaro
+install -d -m 0750 -o raitaro -g raitaro /var/lib/raitaro/admin
+chmod 0440 /etc/sudoers.d/raitaro
+chown root:root /etc/sudoers.d/raitaro
+
+# sudo and the other tools resolve this machine's name through /etc/hosts.
+printf '127.0.0.1 localhost raitaro-installer\n::1 localhost\n' > /etc/hosts
+
+# Host keys and the authorized key are made on /run at boot, never shipped.
+rm -f /etc/ssh/ssh_host_* /etc/ssl/private/ssl-cert-snakeoil.key \
+  /etc/ssl/certs/ssl-cert-snakeoil.pem

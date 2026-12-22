@@ -1,0 +1,16 @@
+services:
+  agent:
+    image: ghcr.io/anomalyco/opencode:2.4.5@sha256:43f16071bfdb76c734c30d9b93d56cbfd6702846f821ac28ada5d2dc386ba15a
+    mem_limit: 3g
+    environment:
+      HOME: /home/agent
+      OPENCODE_SERVER_PASSWORD: ${RAITARO_SECRET}
+    volumes:
+      - ./home:/home/agent
+    # The image has nothing but OpenCode; an agent needs a few tools.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        command -v git >/dev/null || apk add --no-cache -q git bash curl ripgrep openssh-client nodejs npm python3 || echo "the tools are missing for now"
+        mkdir -p $$HOME/work && cd $$HOME/work
+        exec opencode serve --hostname 0.0.0.0 --port 4096

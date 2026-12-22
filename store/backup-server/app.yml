@@ -1,0 +1,12 @@
+id: backup-server
+name: Backup Server
+version: 0.15.0
+author: restic
+description: Keeps the backups of your other Raitaro, or of any computer with restic. Give the other one this address, the user "backup" and the password shown here. What arrives is encrypted; this machine cannot read it.
+needs: []
+cluster: one
+login: backup
+open: http://{host}:8010/
+skip: [backups]
+ports:
+  - { port: 8010, name: web, access: [lan, tailnet], to: "web:8000" }

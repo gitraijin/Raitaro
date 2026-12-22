@@ -1,0 +1,60 @@
+# Raitaro 雷太郎
+
+An operating system image that turns a computer or a virtual machine into your own Bitcoin and
+Lightning node, with a desktop in the browser and apps to install. Three machines become a cluster:
+when the one that runs Lightning fails, another takes over. Part of [RaijinHub](https://raijinhub.com).
+
+**Beta.** The default network is signet (coins without value). A single node can run on mainnet, with
+small amounts. **A cluster runs on signet only**, joining one on mainnet is refused. Read
+[docs/limits.md](docs/limits.md) before you put money on it.
+
+## What it does
+
+- **Few clicks.** The machine shows a QR code; the rest happens in the browser or on the phone.
+- **One sealed image.** Debian 13, checked at every boot, updated as a whole, and back to the version
+  before when the new one is not healthy.
+- **Bitcoin Core and lnd**, the Lightning database in Postgres, peers over Tor.
+- **Cluster.** An active machine, a standby with a live copy and a witness. Never two lnd at once: when
+  it is unclear who may run it, nobody does.
+- **Apps**: BTCPay Server, ThunderHub, LNDg, Fulcrum, Mempool, Nextcloud, Immich, Jellyfin, Home
+  Assistant, Vaultwarden and more; in a cluster they move along, or stay on the machine you choose.
+- **Sign in with the phone**: password, authenticator app, or a Nostr signer such as
+  [Kinko](https://github.com/gitraijin/Kinko). [Kinko Gate](https://github.com/gitraijin/Kinko-Gate) for
+  the terminal, and a gate in front of apps.
+- Storage with RAID, backups, messages when something is wrong, graphics cards for apps.
+- **Command line** for everything: `raitaro help`.
+
+There is no image to download yet; it comes with the first release. Until then: build it yourself.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `node/` | `raitarod` (the service, with the web desktop) and `raitaro` (command line and console), in Go |
+| `image/` | the system image: build, signing, tests in QEMU |
+| `apps/` | the apps that come with the image; `store/` the packages it offers |
+| `docs/` | [architecture](docs/architecture.md), [apps](docs/apps.md), [limits](docs/limits.md) |
+| `examples/` | an app package to start from |
+| `webdev/` | the desktop in the browser without a node: `node webdev/preview.mjs` |
+
+## Build and test
+
+```bash
+cd node && go vet ./... && go test ./...
+cd image && ./build.sh test      # needs podman; signed with the test key in git
+./test.sh                        # one node in QEMU, needs /dev/kvm; "cluster", "backup", ... for more
+```
+
+Versions are pinned in `install/versions.env`; Bitcoin Core and lnd are checked against the keys of their
+signers. See [image/README.md](image/README.md).
+
+## What it sends
+
+Once a day a node asks raijinhub.com through Tor for a new version, and says which version it has and
+whether it is a cluster. No name, no number, no address. The desktop shows it word for word, and it can be
+turned off.
+
+## License
+
+[AGPL-3.0](LICENSE). Fonts, xterm.js and the logos of the apps belong to their projects and keep their own
+terms (see the license files next to them).

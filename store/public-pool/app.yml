@@ -1,0 +1,11 @@
+id: public-pool
+name: Public Pool
+version: 2026.6.20-2
+author: Benjamin Wilson
+description: Your own solo mining pool. Point your miners at port 3333 of this node, with your Bitcoin address as the user. Who finds a block gets all of it, without a fee.
+needs: [bitcoind]
+cluster: follow
+open: http://{host}:8034/
+ports:
+  - { port: 8034, name: web, access: [lan, tailnet], to: "web:80" }
+  - { port: 3333, name: stratum, access: [lan, tailnet], to: "pool:3333" }

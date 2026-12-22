@@ -1,0 +1,10 @@
+id: shares
+name: Network Shares
+version: 4.23.10
+author: Samba, packaged by dockur
+description: The shared files as a drive on Windows, Mac, Linux, phones and TVs. Open \\ADDRESS\Shared (Windows) or smb://ADDRESS/Shared (the others) with the user and the password shown here; Time Machine can use it as well. Files, Immich and Jellyfin on the same machine see the same folder.
+needs: [files]
+cluster: follow
+login: raitaro
+ports:
+  - { port: 4450, name: smb, access: [lan, tailnet], to: "web:445", smb: true }

@@ -1,0 +1,6 @@
+# One group per command name, like the RaijinHub fleet
+# (the ones of our monitoring).
+process_names:
+  - name: "{{.Comm}}"
+    cmdline:
+      - '.+'

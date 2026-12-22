@@ -1,0 +1,27 @@
+# What the raitaro login may do with sudo: what an admin needs day to day --
+# logs, the Raitaro services, power, and the raitaro command itself (apps,
+# lncli/bitcoin-cli through it, the wallet import, updates: all of these act
+# as root, but only through raitaro's own code and the image's read-only apps).
+# No shell, no editor, no systemctl edit.
+# Test builds add full rights on top through the mkosi profile "test"
+# (mkosi.profiles/test.conf -> mkosi.test/etc/sudoers.d/raitaro-test).
+# See docs/architecture.md, section "Login and sudo".
+Cmnd_Alias RAITARO_JOURNAL = /usr/bin/journalctl, /usr/bin/journalctl *
+Cmnd_Alias RAITARO_SYSTEMCTL = \
+	/usr/bin/systemctl status raitarod, /usr/bin/systemctl status raitarod.service, \
+	/usr/bin/systemctl restart raitarod, /usr/bin/systemctl restart raitarod.service, \
+	/usr/bin/systemctl status bitcoind, /usr/bin/systemctl status bitcoind.service, \
+	/usr/bin/systemctl restart bitcoind, /usr/bin/systemctl restart bitcoind.service, \
+	/usr/bin/systemctl status lnd, /usr/bin/systemctl status lnd.service, \
+	/usr/bin/systemctl restart lnd, /usr/bin/systemctl restart lnd.service, \
+	/usr/bin/systemctl status raitaro-postgres, /usr/bin/systemctl status raitaro-postgres.service, \
+	/usr/bin/systemctl restart raitaro-postgres, /usr/bin/systemctl restart raitaro-postgres.service, \
+	/usr/bin/systemctl status raitaro-etcd, /usr/bin/systemctl status raitaro-etcd.service, \
+	/usr/bin/systemctl restart raitaro-etcd, /usr/bin/systemctl restart raitaro-etcd.service, \
+	/usr/bin/systemctl status tor, /usr/bin/systemctl status tor.service, \
+	/usr/bin/systemctl status tor@default, /usr/bin/systemctl status tor@default.service, \
+	/usr/bin/systemctl restart tor, /usr/bin/systemctl restart tor.service, \
+	/usr/bin/systemctl restart tor@default, /usr/bin/systemctl restart tor@default.service
+Cmnd_Alias RAITARO_POWER = /usr/sbin/reboot, /usr/sbin/poweroff, /sbin/reboot, /sbin/poweroff
+Cmnd_Alias RAITARO_CLI = /usr/bin/raitaro, /usr/bin/raitaro *
+raitaro ALL=(root) NOPASSWD: RAITARO_JOURNAL, RAITARO_SYSTEMCTL, RAITARO_POWER, RAITARO_CLI

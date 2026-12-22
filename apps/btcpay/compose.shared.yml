@@ -1,0 +1,25 @@
+# BTCPay on the node's own Postgres, which raitarod offers at 127.0.0.1:5433.
+# The postgres container is only a client then, for the dump and the metrics,
+# and BTCPay waits until it reaches the database.
+services:
+  postgres:
+    command: ["sleep", "infinity"]
+    init: true
+    user: postgres
+    environment: !override
+      PGHOST: 127.0.0.1
+      PGPORT: "5433"
+      PGUSER: btcpay
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      RAITARO_DATABASES: btcpayserver${RAITARO_NETWORK} nbxplorer${RAITARO_NETWORK}
+    volumes: !override []
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready"]
+
+  btcpayserver:
+    environment:
+      # Not in /datadir: that folder is copied to the standby when it changes.
+      BTCPAY_DEBUGLOG: /log/btcpay.log
+    volumes:
+      - /data/apps/btcpay/log:/log

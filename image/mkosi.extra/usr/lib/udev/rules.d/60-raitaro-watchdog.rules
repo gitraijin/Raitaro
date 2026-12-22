@@ -1,0 +1,1 @@
+KERNEL=="watchdog", OWNER="postgres", MODE="0600"

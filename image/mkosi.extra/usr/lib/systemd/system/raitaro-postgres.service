@@ -1,0 +1,35 @@
+[Unit]
+Description=Raitaro database (PostgreSQL)
+# In a cluster Patroni runs it and decides which machine is the primary.
+After=raitaro-etcd.service
+RequiresMountsFor=/data
+AssertPathIsDirectory=/data/postgres
+
+[Service]
+Type=exec
+User=postgres
+Group=postgres
+# Socket only, no network port; the Unix user is the database user.
+RuntimeDirectory=raitaro-pg
+RuntimeDirectoryMode=0755
+Environment=PGDATA=/data/postgres/17
+ExecStart=/usr/lib/raitaro/postgres
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=mixed
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=infinity
+TimeoutStopSec=300
+OOMScoreAdjust=-900
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/data/postgres
+ProtectHome=yes
+# Patroni feeds the watchdog.
+DevicePolicy=closed
+DeviceAllow=/dev/watchdog rw
+DeviceAllow=char-watchdog rw
+DeviceAllow=char-misc rw
+NoNewPrivileges=yes

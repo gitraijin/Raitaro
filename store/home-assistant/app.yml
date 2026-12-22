@@ -1,0 +1,10 @@
+id: home-assistant
+name: Home Assistant
+version: 2026.11.3
+author: Home Assistant
+description: Lights, heating, sensors and whatever else your home has, in one place and without a cloud. The first one to open it makes the account.
+needs: [network, serial]
+cluster: follow
+open: http://{host}:8123/
+ports:
+  - { port: 8123, name: web, access: [lan, tailnet], to: "web:8123" }

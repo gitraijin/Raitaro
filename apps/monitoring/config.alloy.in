@@ -1,0 +1,33 @@
+// Written by "raitaro app install monitoring": journald -> Loki.
+loki.relabel "journal" {
+  forward_to = []
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+  rule {
+    source_labels = ["__journal_priority_keyword"]
+    target_label  = "level"
+  }
+  rule {
+    source_labels = ["__journal_syslog_identifier"]
+    target_label  = "ident"
+  }
+}
+
+loki.source.journal "journal" {
+  max_age       = "12h"
+  relabel_rules = loki.relabel.journal.rules
+  labels        = { host = "@HOST@", job = "journal" }
+  forward_to    = [loki.write.loki.receiver]
+}
+
+// The Loki server may be off for a while: keep retrying for hours, the
+// journal position only moves on once a batch got through.
+loki.write "loki" {
+  endpoint {
+    url                 = "@LOKI_URL@"
+    max_backoff_period  = "5m"
+    max_backoff_retries = 200
+  }
+}

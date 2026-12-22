@@ -1,0 +1,11 @@
+id: nextcloud
+name: Nextcloud
+version: 35.0.3-2
+author: Nextcloud
+description: Files, calendar and contacts for all your devices, instead of a cloud somewhere else.
+needs: [internet]
+cluster: follow
+login: admin
+open: http://{host}:8086/
+ports:
+  - { port: 8086, name: web, access: [lan, tailnet], to: "web:80" }

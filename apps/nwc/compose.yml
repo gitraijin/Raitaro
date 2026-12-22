@@ -1,0 +1,25 @@
+# Raitaro NWC: Nostr Wallet Connect for the node's own lnd. Host network like
+# the other apps; it talks to lnd REST on localhost and serves its private
+# relay (wss, port 7447) to the tailnet only (firewall). The certificate for
+# the relay's hostname is pushed with install-cert.
+# Manage connections with `sudo raitaro nwc ...` (runs the same program
+# inside the container; it talks to the service over a socket in /data).
+name: raitaro-nwc
+
+services:
+  nwc:
+    image: ${NWC_IMAGE}
+    container_name: raitaro-nwc
+    restart: unless-stopped
+    network_mode: host
+    user: "${NWC_UID}:${NWC_GID}"
+    command: ["serve"]
+    volumes:
+      - /data/apps/nwc/state:/data
+      - /data/apps/nwc/config.json:/etc/raitaro-nwc/config.json:ro
+      # Copies of lnd's tls.cert and the nwc macaroon (pay + invoices + info only).
+      - /data/apps/nwc/lnd:/lnd:ro
+      - /data/apps/nwc/tls:/tls:ro
+      # Budgets renew at local midnight.
+      - /etc/localtime:/etc/localtime:ro
+    mem_limit: 256m

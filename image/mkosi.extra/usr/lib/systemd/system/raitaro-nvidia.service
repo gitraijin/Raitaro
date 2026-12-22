@@ -1,0 +1,16 @@
+[Unit]
+Description=Device files of the NVIDIA card
+After=systemd-modules-load.service systemd-udev-settle.service
+Before=docker.service raitarod.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Nothing to do without a card.
+ExecCondition=/bin/sh -c 'grep -qs 0x10de /sys/bus/pci/devices/*/vendor'
+ExecStart=/bin/sh -c 'modprobe nvidia-uvm && n=0 && for c in /proc/driver/nvidia/gpus/*; do /usr/lib/raitaro/nvidia-modprobe -c $n; n=$((n+1)); done'
+ExecStart=/usr/lib/raitaro/nvidia-modprobe -c 255
+ExecStart=/usr/lib/raitaro/nvidia-modprobe -u -c 0
+
+[Install]
+WantedBy=multi-user.target

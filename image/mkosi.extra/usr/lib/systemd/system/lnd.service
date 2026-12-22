@@ -1,0 +1,20 @@
+[Unit]
+Description=Lightning Network Daemon
+# Only raitarod starts lnd, and only where it may run (node/internal/node/lease.go).
+# So no Restart= here and no [Install].
+After=bitcoind.service raitaro-postgres.service tor.service
+RequiresMountsFor=/data
+ConditionPathExists=/data/lnd/lnd.conf
+
+[Service]
+User=lnd
+Group=lnd
+ExecStart=/usr/bin/lnd --configfile=/data/lnd/lnd.conf
+TimeoutStopSec=300
+UMask=0027
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/data/lnd
+ProtectHome=yes
+NoNewPrivileges=yes

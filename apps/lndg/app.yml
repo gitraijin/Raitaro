@@ -1,0 +1,16 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: lndg
+name: LNDg
+version: 1.11.1
+description: Watches over the channels of lnd: fees by itself, rebalancing, statistics about forwards and peers. It may pay.
+needs: [lnd]
+follows: lnd
+cluster: follow
+sync: [data]
+shares: lndg-password
+login: lndg-admin
+password: lndg-password
+data: /data/apps/lndg
+open: http://{host}:8889/
+ports:
+  - { port: 8889, name: web, access: [tailnet] }

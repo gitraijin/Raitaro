@@ -1,0 +1,12 @@
+services:
+  web:
+    image: docker.io/dockurr/samba:4.23.10@sha256:2a0452a12b7a244a22f18d0f233101bb8d4952b5500ae263905e3b9dad3bf2ae
+    mem_limit: 512m
+    environment:
+      NAME: Shared
+      USER: raitaro
+      PASS: ${RAITARO_SECRET}
+      UID: "1000"
+      GID: "1000"
+    volumes:
+      - files:/shared

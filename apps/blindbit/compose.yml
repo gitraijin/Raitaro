@@ -1,0 +1,29 @@
+# BlindBit Oracle (silent payments index), built from a pinned commit by
+# "raitaro app install blindbit". Host network like the other apps; it talks to
+# bitcoind's REST and RPC on localhost. The firewall opens 7000 to the
+# tailnet only; a public way in is a proxy on another server.
+name: raitaro-blindbit
+
+services:
+  blindbit:
+    image: ${BLINDBIT_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    user: "${BLINDBIT_UID}:${BLINDBIT_GID}"
+    # The image has no passwd entry for this uid; Go's user.Current() then
+    # falls back to HOME and USER (BlindBit crashes without them).
+    environment:
+      HOME: /data
+      USER: blindbit
+      # Go's GC keeps the heap under this; the hard limit below is the backstop.
+      GOMEMLIMIT: 2500MiB
+    # The initial index took ~4 GB and twice ran the whole VM out of memory
+    # (2026-12-02, the kernel killed BlindBit). With a cgroup limit only
+    # BlindBit can be killed, never bitcoind or lnd; it restarts and resumes.
+    mem_limit: 3g
+    memswap_limit: 3g
+    command: ["/blindbit-oracle", "--datadir", "/data", "--config", "/etc/blindbit/blindbit.toml", "run"]
+    stop_grace_period: 2m
+    volumes:
+      - /data/apps/blindbit:/data
+      - /data/raitaro/apps/blindbit/blindbit.toml:/etc/blindbit/blindbit.toml:ro

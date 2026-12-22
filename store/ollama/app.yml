@@ -1,0 +1,12 @@
+id: ollama
+name: Ollama
+version: 0.40.21-4
+skip: [models]
+author: Ollama, Open WebUI
+description: Language models on your own hardware, with a page to chat with them and to fetch new ones. The first one to open it makes the account of the administrator. Programs reach the models on port 11434, without a password. A graphics card makes it fast; without one take small models.
+needs: [internet, gpu]
+cluster: one
+open: http://{host}:11435/
+ports:
+  - { port: 11435, name: web, access: [lan, tailnet], to: "chat:8080" }
+  - { port: 11434, name: api, access: [tailnet], to: "web:11434" }

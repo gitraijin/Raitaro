@@ -1,0 +1,23 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: thunderhub
+name: ThunderHub
+version: 0.19.1
+description: Lightning node manager for lnd: channels, fees, rebalancing, forwards, peers.
+needs: [lnd]
+# Restarted by raitarod each time lnd becomes active (it subscribes to lnd's
+# events only at its start).
+follows: lnd
+# In a cluster it moves with the active machine; the login and the certificate
+# are copied to the others.
+cluster: follow
+sync: [config, tls]
+shares: thunderhub-password
+password: thunderhub-password
+named: THUNDERHUB_HOST
+data: /data/apps/thunderhub
+open: ${THUNDERHUB_OPEN:-https://thunderhub.raijinhub.com}
+ports:
+  - { port: 8443, name: web-https, access: [tailnet] }   # ThunderHub + BTCPay admin (btcpay.raijinhub.com); raitarod owns 443
+# raitarod passes these names on 443, unopened, to 8443 (from the tailnet
+# only, as the port): the URLs work without ":8443".
+sni: 8443 ${THUNDERHUB_HOST} ${BTCPAY_ADMIN_HOST:-btcpay.raijinhub.com}

@@ -1,0 +1,11 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: fulcrum
+name: Fulcrum
+version: 2.1.4
+description: Electrum server on the node's own bitcoind, for Electrum-protocol wallets (Sparrow, Electrum, Raijin Wallet on-chain).
+needs: [bitcoind, full]
+data: /data/apps/fulcrum
+cluster: each   # any number of machines, each with its own data
+ports:
+  - { port: 50001, name: electrum-tcp, access: [lan, tailnet, tor] }
+  - { port: 50002, name: electrum-ssl, access: [lan, tailnet] }

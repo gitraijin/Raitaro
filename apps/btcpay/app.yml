@@ -1,0 +1,26 @@
+# Raitaro app manifest. Every app is a folder with app.yml + compose.yml under
+# /opt/raitaro/apps/<id>/; `raitaro app start|stop|status|logs <id>` drives it.
+# Later: apps come from signed app stores (git repos) others can push to.
+id: btcpay
+name: BTCPay Server
+version: 2.4.7
+description: Accept bitcoin and Lightning payments: invoices, point of sale, crowdfunding, Lightning address.
+needs: [bitcoind, lnd]
+data: /data/apps/btcpay
+# Its data is in the node's own Postgres, which a cluster replicates: it moves
+# with the active machine and loses nothing. raitarod makes the role "btcpay"
+# and these databases, each name followed by the network. An installation from
+# before that keeps the Postgres it brought along, on one machine, until
+# "raitaro app migrate btcpay" (docs/apps.md).
+database: [btcpayserver, nbxplorer]
+cluster: follow
+sync: [btcpay, nbxplorer, plugins]
+shares: postgres
+# Backup: sudo raitaro app dump btcpay | gzip > btcpay.sql.gz
+dump: postgres dump.sh
+# Prometheus samples (invoices, payjoin payments), see metrics.sh.
+metrics: postgres metrics.sh
+# Its web page, as the browser opens it; {host} is this node.
+open: http://{host}:23000
+ports:
+  - { port: 23000, name: web, access: [lan, tailnet] }

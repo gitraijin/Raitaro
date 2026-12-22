@@ -1,0 +1,28 @@
+# Tailnet TLS front on raitaro. Port 8443, not 443: raitarod owns 443 (the
+# node's own web app). The certificates are pushed
+# with install-cert, Caddy does not fetch any.
+{
+	admin off
+	auto_https off
+	# A browser that comes by address or by another name gets this one, too.
+	default_sni {$THUNDERHUB_HOST}
+	fallback_sni {$THUNDERHUB_HOST}
+}
+
+# A browser sends the cookies of a host to all its ports. The session of the node
+# (__Host-raitaro) is none of the business of these programs.
+https://{$THUNDERHUB_HOST}:8443, https://:8443 {
+	tls /tls/fullchain.pem /tls/privkey.pem
+	reverse_proxy 127.0.0.1:3000 {
+		header_up Cookie "__Host-rai[^=;]*=[^;]*(; )?" ""
+	}
+}
+
+# BTCPay admin console. A public proxy should pass only the payment
+# paths, so that logging in works only here.
+https://{$BTCPAY_ADMIN_HOST}:8443 {
+	tls /tls/btcpay/fullchain.pem /tls/btcpay/privkey.pem
+	reverse_proxy 127.0.0.1:23000 {
+		header_up Cookie "__Host-rai[^=;]*=[^;]*(; )?" ""
+	}
+}

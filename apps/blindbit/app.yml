@@ -1,0 +1,10 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: blindbit
+name: BlindBit Oracle
+version: f9ab7fd (v2)
+description: Silent payments (BIP352) index on the node's own bitcoind. Light wallets (Raijin Wallet) download per-block tweaks and find their payments themselves.
+needs: [bitcoind, full]
+data: /data/apps/blindbit
+cluster: each   # any number of machines, each with its own data
+ports:
+  - { port: 7000, name: http, access: [tailnet] }

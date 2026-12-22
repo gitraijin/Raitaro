@@ -1,0 +1,11 @@
+id: mempool
+name: Mempool
+version: 3.3.2-4
+skip: [cache, db]
+author: The Mempool Open Source Project
+description: The explorer of mempool.space on your own node. Blocks, fees and transactions; nobody learns what you look up. A prune node shows blocks and fees, but finds only transactions that are still waiting. Looking up addresses needs Fulcrum on the same machine (restart the app after installing it).
+needs: [bitcoind, electrum, tor]
+cluster: each
+open: http://{host}:4080/
+ports:
+  - { port: 4080, name: web, access: [lan, tailnet], to: "web:8080" }

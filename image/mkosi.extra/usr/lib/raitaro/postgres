@@ -1,0 +1,17 @@
+#!/bin/sh
+# Postgres alone on a single node, under Patroni in a cluster. Same data.
+set -e
+if [ -s /data/postgres/patroni.yml ]; then
+  exec /usr/bin/patroni /data/postgres/patroni.yml
+fi
+BIN=/usr/lib/postgresql/17/bin
+[ -s "$PGDATA/PG_VERSION" ] || $BIN/initdb --data-checksums --encoding=UTF8 --locale=C.UTF-8 --auth=peer
+# Who may open what: the superuser and lnd by their Unix user, the role of an app
+# its own databases with its password (node/internal/node/appdb.go).
+cat > /run/raitaro-pg/pg_hba.conf <<'EOF'
+local all postgres peer
+local lnd lnd peer
+local "/^(btcpayserver|nbxplorer)[a-z0-9]*$" btcpay scram-sha-256
+EOF
+exec $BIN/postgres -c listen_addresses= -c unix_socket_directories=/run/raitaro-pg -c max_connections=200 \
+  -c hba_file=/run/raitaro-pg/pg_hba.conf

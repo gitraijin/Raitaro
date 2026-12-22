@@ -1,0 +1,24 @@
+[Unit]
+Description=Raitaro cluster votes (etcd)
+# Started by raitarod, which also sets up the WireGuard address it listens on.
+RequiresMountsFor=/data
+
+[Service]
+Type=notify
+User=etcd
+Group=etcd
+EnvironmentFile=/data/etcd/etcd.env
+ExecStart=/usr/bin/etcd
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=infinity
+# Without the other machines it hangs when it should stop. It survives being killed.
+TimeoutStopSec=10
+LimitNOFILE=65536
+UMask=0077
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/data/etcd
+ProtectHome=yes
+NoNewPrivileges=yes

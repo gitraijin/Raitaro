@@ -1,0 +1,12 @@
+id: pihole
+name: Pi-hole
+version: 2026.11.0
+author: Pi-hole
+description: Blocks advertising and trackers for the whole home network. Enter the address of this node as the DNS server in your router. The names it does not block it asks Quad9 for, encrypted.
+needs: [dns, internet]
+cluster: each
+login: admin
+open: http://{host}:8053/admin/
+ports:
+  - { port: 8053, name: web, access: [lan, tailnet], to: "web:8080" }
+  - { port: 5335, name: dns, access: [lan, tailnet], to: "web:53", dns: true }

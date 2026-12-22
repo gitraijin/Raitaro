@@ -1,0 +1,14 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: nwc
+name: Raitaro NWC
+version: 0.1.1
+description: Nostr Wallet Connect (NIP-47) for this node's lnd. Apps like Kinko get a link with a budget; payments go through a private relay on the tailnet and a macaroon that can only pay and make invoices. Optional; any other NWC wallet (Alby Hub, ...) works with Kinko too.
+needs: [lnd]
+data: /data/apps/nwc
+# In a cluster it moves with the active machine, with its connections, budgets
+# and key. After a sudden failure the last 30 seconds of a budget can be missing.
+cluster: follow
+sync: [state, lnd, tls, config.json]
+named: NWC_HOST
+ports:
+  - { port: 7447, name: relay-wss, access: [tailnet] }

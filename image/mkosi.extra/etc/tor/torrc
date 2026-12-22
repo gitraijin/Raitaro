@@ -1,0 +1,21 @@
+# SOCKS for bitcoind and lnd, control port for their onion services.
+SocksPort 127.0.0.1:9050
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+CookieAuthFileGroupReadable 1
+DataDirectoryGroupReadable 1
+
+# Public access: onion services for the node's own services, the same two
+# the old host install carried. Wallets outside the LAN and the tailnet
+# reach LND's REST API and the Electrum server through them.
+HiddenServiceDir /var/lib/tor/lnd-rest/
+HiddenServicePort 8080 127.0.0.1:8080
+
+HiddenServiceDir /var/lib/tor/fulcrum/
+HiddenServicePort 50001 127.0.0.1:50001
+
+# lnd's own onion address: peers that come over Tor land on raitarod's gate
+# (9735) like any other. raitarod announces the address (node/onion.go); an
+# imported node brings its old key along (raitaro wallet import).
+HiddenServiceDir /var/lib/tor/lnd-p2p/
+HiddenServicePort 9735 127.0.0.1:9735

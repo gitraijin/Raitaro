@@ -1,0 +1,20 @@
+services:
+  web:
+    image: docker.io/ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    image_amd: docker.io/ollama/ollama:0.40.21-rocm@sha256:5e20dfeafab8bb7ff7990bfaf9abbcb8def9126be4f276f4fcbc48d03eb6fd18
+    mem_limit: 64g
+    environment:
+      # Cards inside the processor count, too; only a passed on one is seen at all.
+      OLLAMA_IGPU_ENABLE: "1"
+    volumes:
+      - ./models:/root/.ollama
+  chat:
+    image: docker.io/openwebui/open-webui:0.13.5-slim@sha256:f5c36d2d6c39fa6dac100ef6907d741b9571ab3d7be2368a06fa6fc13c35e25f
+    mem_limit: 2g
+    environment:
+      OLLAMA_BASE_URL: http://web:11434
+      ENABLE_OPENAI_API: "false"
+      ENABLE_VERSION_UPDATE_CHECK: "false"
+      WEBUI_SECRET_KEY: ${RAITARO_SECRET}
+    volumes:
+      - ./chat:/app/backend/data

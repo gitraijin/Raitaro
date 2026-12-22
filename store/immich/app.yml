@@ -1,0 +1,11 @@
+id: immich
+name: Immich
+version: 3.4.2-3
+skip: [models]
+author: Immich
+description: Your photos and videos, with an app that backs up the phone. Finds faces and things on your own machine. The first one to open it becomes the administrator. Wants 4 GB of memory.
+needs: [internet, files]
+cluster: follow
+open: http://{host}:2283/
+ports:
+  - { port: 2283, name: web, access: [lan, tailnet], to: "server:2283" }

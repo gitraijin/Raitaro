@@ -1,0 +1,16 @@
+# Only what the node needs. bitcoind, lnd and Postgres are started by raitarod,
+# never by systemd alone: in a cluster it decides where lnd may run.
+enable systemd-networkd.service
+enable systemd-resolved.service
+enable systemd-timesyncd.service
+enable nftables.service
+enable tor.service
+enable ssh.service
+enable raitarod.service
+enable raitaro-console@.service tty1 ttyS0
+enable qemu-guest-agent.service
+# raitaro app runs the apps as containers; the daemon has to be up.
+enable docker.service
+# Device files for a card of NVIDIA, if there is one.
+enable raitaro-nvidia.service
+disable *

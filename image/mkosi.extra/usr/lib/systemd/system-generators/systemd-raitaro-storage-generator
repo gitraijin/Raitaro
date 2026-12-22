@@ -1,0 +1,77 @@
+#!/usr/bin/bash
+# Where /data comes from (node/internal/node/storage.go). The plan is
+# raitaro-storage.conf on the EFI partition:
+#
+#   state=copy   the new disks are being filled; nothing changes yet
+#   state=move   raitaro-storage-move.service finishes the copy on this boot
+#   state=pool   /data is on the new disks, and only there: if they do not come
+#                up, /data stays empty. The old partition is no way back.
+#
+# The mount goes into the early directory, which wins over the units of the
+# fstab and encryption generators however the generators are run.
+set -euo pipefail
+PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+[ -e /etc/initrd-release ] && exit 0
+
+dest=$1 early=$2 mnt=/run/raitaro-esp-storage
+mkdir -p "$mnt"
+conf=""
+for d in $(blkid -t TYPE=vfat -o device 2>/dev/null); do
+  mount -o ro "$d" "$mnt" 2>/dev/null || continue
+  if [ -d "$mnt/EFI" ]; then conf=$(cat "$mnt/raitaro-storage.conf" 2>/dev/null || true); umount "$mnt"; break; fi
+  umount "$mnt"
+done
+value() { sed -n "s/^$1=\([A-Za-z0-9-]*\)\$/\1/p" <<<"$conf"; }
+uuid=$(value uuid) luks=$(value luks)
+
+case $(value state) in
+  move)
+    cat >"$dest/raitaro-storage-move.service" <<EOF
+[Unit]
+Description=Move the data to the new disks
+RequiresMountsFor=/data /var
+Before=raitarod.service docker.service containerd.service tor.service raitaro-postgres.service raitaro-etcd.service bitcoind.service lnd.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=/usr/bin/raitarod --storage-move
+StandardOutput=journal+console
+EOF
+    mkdir -p "$dest/multi-user.target.wants"
+    ln -sf ../raitaro-storage-move.service "$dest/multi-user.target.wants/raitaro-storage-move.service"
+    ;;
+  pool)
+    [ -n "$uuid" ] || exit 1
+    need=""
+    if [ -n "$luks" ]; then
+      dev="dev-disk-by\\x2duuid-${luks//-/\\x2d}.device"
+      cat >"$dest/raitaro-pool.service" <<EOF
+[Unit]
+Description=Unlock the data disks
+DefaultDependencies=no
+RequiresMountsFor=/var
+Wants=$dev
+After=$dev
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/cryptsetup open --key-file /var/lib/raitaro/pool.key /dev/disk/by-uuid/$luks raitaro-pool
+EOF
+      need=$'Requires=raitaro-pool.service\nAfter=raitaro-pool.service'
+    fi
+    cat >"$early/data.mount" <<EOF
+[Unit]
+Description=/data on its own disks
+Before=local-fs.target
+$need
+
+[Mount]
+What=/dev/disk/by-uuid/$uuid
+Where=/data
+Type=ext4
+Options=noatime,nosuid,nodev,nofail
+EOF
+    ;;
+esac

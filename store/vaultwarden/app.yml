@@ -1,0 +1,13 @@
+id: vaultwarden
+name: Vaultwarden
+version: 1.37.5-3
+author: Vaultwarden
+description: Your passwords in your own house, for the apps and browser extensions of Bitwarden. Make your account, then open /admin with the password shown here and turn off new accounts. The apps on a phone need a name and a real certificate.
+needs: [internet]
+cluster: follow
+login: admin
+# What the Bitwarden apps and extensions ask for; they have a login of their own.
+gate_free: [/api/, /identity/, /icons/, /notifications/, /attachments/, /events/]
+open: https://{host}:8222/
+ports:
+  - { port: 8222, name: web, access: [lan, tailnet], to: "web:8080", https: true }

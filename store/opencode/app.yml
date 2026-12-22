@@ -1,0 +1,11 @@
+id: opencode
+name: OpenCode
+version: 2.4.5-2
+author: Anomaly
+description: An agent that writes programs, in the browser. It works in a box of its own and sees nothing of the node. It needs a language model, from a provider or one of your own in the home network.
+needs: [internet]
+cluster: follow
+login: opencode
+open: http://{host}:4096/
+ports:
+  - { port: 4096, name: web, access: [lan, tailnet], to: "agent:4096" }

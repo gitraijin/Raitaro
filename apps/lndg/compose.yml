@@ -1,0 +1,26 @@
+# LNDg on lnd's gRPC. Host network like the other apps of the image that use
+# lnd; the firewall opens 8889 to the tailnet only (it holds the admin
+# macaroon). Root in the container, but without any capability: LNDg writes its
+# settings next to its program.
+name: raitaro-lndg
+
+services:
+  lndg:
+    image: ${LNDG_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    environment:
+      LNDG_NETWORK: ${LNDG_NETWORK}
+      LNDG_PASSWORD: ${LNDG_PASSWORD}
+    entrypoint: [sh, -c]
+    command:
+      - |
+        python initialize.py -net "$$LNDG_NETWORK" -rpc localhost:10009 -tls /lnd/tls.cert -mcrn /lnd/admin.macaroon -wn -f -pw "$$LNDG_PASSWORD" &&
+        exec python controller.py runserver 0.0.0.0:8889
+    volumes:
+      - /data/apps/lndg/data:/app/data
+      # Copies of tls.cert + admin.macaroon (lnd's own folder is lnd-only).
+      - /data/apps/lndg/lnd:/lnd:ro

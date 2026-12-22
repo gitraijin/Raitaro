@@ -1,0 +1,11 @@
+id: jellyfin
+name: Jellyfin
+version: 12.4.0-4
+skip: [cache]
+author: Jellyfin
+description: Films, series and music from your shared files, on the television, the phone and in the browser. The first one to open it sets it up; the files are in /media.
+needs: [internet, files, gpu]
+cluster: follow
+open: http://{host}:8096/
+ports:
+  - { port: 8096, name: web, access: [lan, tailnet], to: "web:8096" }

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Install a certificate pushed from another machine for the tailnet TLS front (Caddy of the thunderhub
+# app) and restart Caddy. It goes to the app whose name (raitaro app name) it is
+# for; if no app has that name, the certificate's name picks the place:
+#   thunderhub.raijinhub.com -> /data/apps/thunderhub/tls/        (ThunderHub)
+#   btcpay.raijinhub.com     -> /data/apps/thunderhub/tls/btcpay/ (BTCPay admin console)
+#   nwc.raijinhub.com        -> /data/apps/nwc/tls/               (Raitaro NWC relay)
+#   sudo install-cert /tmp/<name>-cert   (dir with fullchain.pem + privkey.pem)
+set -eu
+src=${1:?dir}
+openssl x509 -in "$src/fullchain.pem" -noout -checkend 86400 >/dev/null
+cn=$(openssl x509 -in "$src/fullchain.pem" -noout -subject -nameopt multiline | sed -n 's/^ *commonName *= *//p')
+name_of() { sed -n "s/^$2=//p" "/data/raitaro/apps/$1/.env" 2>/dev/null; }
+fits() { [ -n "$1" ] && openssl x509 -in "$src/fullchain.pem" -noout -checkhost "$1" | grep -q 'does match'; }
+if fits "$(name_of nwc NWC_HOST)"; then cn=nwc.
+elif fits "$(name_of thunderhub THUNDERHUB_HOST)"; then cn=thunderhub.; fi
+case $cn in
+  thunderhub.*) dst=/data/apps/thunderhub/tls ;;
+  btcpay.*) dst=/data/apps/thunderhub/tls/btcpay ;;
+  nwc.*) dst=/data/apps/nwc/tls ;;
+  *) echo "install-cert: unknown certificate name '$cn'" >&2; exit 1 ;;
+esac
+if [ "$dst" = /data/apps/nwc/tls ]; then
+  # The NWC service reads its certificate itself (as user nwc) and picks up a new one within a minute.
+  install -d -m 0750 -o root -g nwc "$dst"
+  install -m 0644 -o root -g nwc "$src/fullchain.pem" "$dst/fullchain.pem"
+  install -m 0640 -o root -g nwc "$src/privkey.pem" "$dst/privkey.pem"
+else
+  install -d -m 0700 -o root -g root "$dst"
+  install -m 0644 -o root -g root "$src/fullchain.pem" "$dst/fullchain.pem"
+  install -m 0600 -o root -g root "$src/privkey.pem" "$dst/privkey.pem"
+  docker restart raitaro-thunderhub-caddy >/dev/null 2>&1 || true
+fi
+rm -rf "$src"
+openssl x509 -in "$dst/fullchain.pem" -noout -subject -enddate

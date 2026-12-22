@@ -1,0 +1,13 @@
+services:
+  web:
+    image: docker.io/restic/rest-server:0.15.0@sha256:5922067eb6f1ed8a632bc56101677ab4968a3b88a28806423e95ebb5eeecdebb
+    user: "1000:1000"
+    mem_limit: 512m
+    environment:
+      PASSWORD: ${RAITARO_SECRET}
+    entrypoint: [sh, -c]
+    command:
+      - printf %s "$$PASSWORD" | htpasswd -Bic /tmp/htpasswd backup && unset PASSWORD && exec rest-server --path /backups --listen :8000 --htpasswd-file /tmp/htpasswd
+    tmpfs: [/tmp]
+    volumes:
+      - ./backups:/backups

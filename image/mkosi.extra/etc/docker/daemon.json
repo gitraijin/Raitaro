@@ -1,0 +1,8 @@
+{
+  "iptables": false,
+  "ip6tables": false,
+  "bridge": "none",
+  "data-root": "/data/docker",
+  "log-driver": "local",
+  "log-opts": { "max-size": "10m", "max-file": "3" }
+}

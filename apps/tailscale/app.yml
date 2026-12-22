@@ -1,0 +1,9 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: tailscale
+name: Tailscale
+version: 1.104.7
+description: Join the tailnet as a container — the node gets a tailnet address (ssh, BTCPay, ThunderHub, NWC) and can reach your other machines. Without an auth key it shows a link where you let the machine in.
+needs: []
+asks: [tailscale-auth-key?]
+data: /data/apps/tailscale
+cluster: each   # any number of machines, each with its own data

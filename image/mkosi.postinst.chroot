@@ -1,0 +1,43 @@
+#!/bin/bash
+# Runs inside the image after the packages are installed.
+set -euo pipefail
+
+# /var and /data outlive the image, so every user that owns files there needs
+# the same number in every build.
+pin() { # pin <user> <id>
+  local old oldg; old=$(id -u "$1"); oldg=$(id -g "$1")
+  [ "$old" = "$2" ] && [ "$oldg" = "$2" ] && return
+  groupmod -g "$2" "$(id -gn "$1")"; usermod -u "$2" -g "$2" "$1"
+  find / -xdev -uid "$old" -exec chown -h "$2" {} +
+  find / -xdev -gid "$oldg" -exec chgrp -h "$2" {} +
+}
+pin postgres 860
+pin debian-tor 861
+pin etcd 862
+add() { groupadd -g "$2" "$1"; useradd --system -u "$2" -g "$2" -d "$3" -s "$4" "$1"; }
+add bitcoin 870 /data/bitcoin /usr/sbin/nologin
+add lnd 871 /data/lnd /usr/sbin/nologin
+# The app users (docs/apps.md): each app's setup script expects its user, and
+# the image root is read-only, so nothing can create them at runtime.
+add fulcrum 872 /data/apps/fulcrum /usr/sbin/nologin
+add blindbit 873 /data/apps/blindbit /usr/sbin/nologin
+add nwc 874 /data/apps/nwc /usr/sbin/nologin
+add thunderhub 875 /data/apps/thunderhub /usr/sbin/nologin
+add monitoring 876 /data/apps/monitoring /usr/sbin/nologin
+add raitaro 880 /var/lib/raitaro/admin /bin/bash
+useradd --system -u 881 -g raitaro -M -d / -s /usr/sbin/nologin raitaro-console
+usermod -aG debian-tor bitcoin
+usermod -aG debian-tor lnd
+usermod -aG systemd-journal raitaro
+usermod -aG systemd-journal monitoring
+
+# Secrets and identities are made on the machine, never shipped.
+rm -f /etc/ssh/ssh_host_* /etc/ssl/private/ssl-cert-snakeoil.key /etc/ssl/certs/ssl-cert-snakeoil.pem
+mkdir -p /data
+ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+printf '127.0.0.1 localhost raitaro\n::1 localhost\n' > /etc/hosts
+
+# The modules of nvidia.sh fit one kernel; a newer one here needs a new build.
+for k in /usr/lib/modules/*/updates/nvidia.ko; do
+  [ -e "$(dirname "$(dirname "$k")")/kernel" ] || { echo "nvidia.sh was built for another kernel: $k" >&2; exit 1; }
+done

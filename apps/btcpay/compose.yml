@@ -1,0 +1,73 @@
+# BTCPay Server + NBXplorer + PostgreSQL, wired to the node's own bitcoind and lnd.
+# Host network: everything binds to 127.0.0.1 except BTCPay's web port 23000,
+# which the firewall opens to the LAN and the tailnet only. The network the
+# node runs on (mainnet, signet, regtest) comes from the .env that
+# "raitaro app install btcpay" writes: it names the BTCPay/NBXplorer network,
+# the database names and the lnd chain directory they mount.
+#
+# As it stands here BTCPay has a Postgres of its own: installations from before
+# it used the node's. The .env of a new one adds compose.shared.yml.
+name: raitaro-btcpay
+
+x-common: &common
+  restart: unless-stopped
+  network_mode: host
+
+services:
+  postgres:
+    <<: *common
+    image: ${POSTGRES_IMAGE}
+    shm_size: 256mb
+    command: ["-c", "listen_addresses=127.0.0.1", "-c", "port=5432", "-c", "random_page_cost=1.0", "-c", "shared_preload_libraries=pg_stat_statements"]
+    environment:
+      POSTGRES_USER: btcpay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: btcpay
+    volumes:
+      - /data/apps/btcpay/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U btcpay"]
+      interval: 5s
+      retries: 20
+
+  nbxplorer:
+    <<: *common
+    image: ${NBXPLORER_IMAGE}
+    environment:
+      NBXPLORER_NETWORK: ${RAITARO_NETWORK}
+      NBXPLORER_CHAINS: btc
+      NBXPLORER_BIND: 127.0.0.1:32838
+      NBXPLORER_TRIMEVENTS: 10000
+      NBXPLORER_SIGNALFILESDIR: /datadir
+      NBXPLORER_BTCRPCURL: http://127.0.0.1:8332/
+      NBXPLORER_BTCRPCUSER: raitaro
+      NBXPLORER_BTCRPCPASSWORD: ${BITCOIN_RPC_PASSWORD}
+      NBXPLORER_BTCNODEENDPOINT: 127.0.0.1:8333
+      NBXPLORER_POSTGRES: User ID=btcpay;Password=${POSTGRES_PASSWORD};Host=127.0.0.1;Port=${DB_PORT:-5432};Application Name=nbxplorer;MaxPoolSize=20;Database=nbxplorer${RAITARO_NETWORK}
+    volumes:
+      - /data/apps/btcpay/nbxplorer:/datadir
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  btcpayserver:
+    <<: *common
+    image: ${BTCPAY_IMAGE}
+    environment:
+      BTCPAY_NETWORK: ${RAITARO_NETWORK}
+      BTCPAY_BIND: 0.0.0.0:23000
+      BTCPAY_ROOTPATH: /
+      BTCPAY_CHAINS: btc
+      BTCPAY_BTCEXPLORERURL: http://127.0.0.1:32838/
+      BTCPAY_POSTGRES: User ID=btcpay;Password=${POSTGRES_PASSWORD};Host=127.0.0.1;Port=${DB_PORT:-5432};Application Name=btcpayserver;MaxPoolSize=${DB_POOL:-100};Database=btcpayserver${RAITARO_NETWORK}
+      BTCPAY_EXPLORERPOSTGRES: User ID=btcpay;Password=${POSTGRES_PASSWORD};Host=127.0.0.1;Port=${DB_PORT:-5432};Application Name=btcpayserver;MaxPoolSize=${DB_POOL:-80};Database=nbxplorer${RAITARO_NETWORK}
+      BTCPAY_BTCLIGHTNING: type=lnd-rest;server=https://127.0.0.1:8080/;macaroonfilepath=/lnd/admin.macaroon;allowinsecure=true
+      BTCPAY_DEBUGLOG: btcpay.log
+      BTCPAY_UPDATEURL: ""
+    volumes:
+      - /data/apps/btcpay/btcpay:/datadir
+      - /data/apps/btcpay/plugins:/root/.btcpayserver/Plugins
+      - /data/apps/btcpay/nbxplorer:/root/.nbxplorer
+      # Only the macaroons, not the wallet or its password.
+      - /data/lnd/data/chain/bitcoin/${RAITARO_NETWORK}:/lnd:ro
+    depends_on:
+      - nbxplorer

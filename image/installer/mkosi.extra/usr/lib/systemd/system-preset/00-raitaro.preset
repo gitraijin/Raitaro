@@ -1,0 +1,4 @@
+# The installer needs the network, so that it can be reached by ssh.
+enable systemd-networkd.service
+enable ssh.service
+disable *

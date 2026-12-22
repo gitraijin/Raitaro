@@ -1,0 +1,5 @@
+cache/
+out/
+test/state/
+mkosi.builddir/
+__pycache__/

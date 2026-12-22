@@ -1,0 +1,28 @@
+# BlindBit Oracle config. install.sh fills in the RPC password.
+log_level = "info"
+chain = "main"
+
+# HTTP on all interfaces; nftables lets only the tailnet in (a public server can proxy it).
+http_host = "0.0.0.0:7000"
+grpc_host = "127.0.0.1:7001"
+
+# bitcoind: REST (rest=1, localhost) for blocks and spent outputs, RPC for chain info.
+core_rest_endpoint = "http://127.0.0.1:8332"
+core_rpc_endpoint = "http://127.0.0.1:8332"
+rpc_user = "raitaro"
+rpc_pass = "@RPCPASS@"
+
+# BIP352 activation (taproot) on mainnet.
+sync_start_height = 709632
+
+# The VM has 6 vCPUs and 10 GB shared with bitcoind, lnd, Fulcrum and BTCPay.
+# Less parallel work also means less memory (see mem_limit in compose.yml).
+max_cpu_cores = 2
+max_parallel_tweak_computations = 3
+max_parallel_requests = 3
+
+# Full index with UTXO data (compute-index needs it), dust filter possible.
+tweaks_only = 0
+tweaks_full_basic = 1
+tweaks_full_with_dust_filter = 1
+tweaks_cut_through_with_dust_filter = 0

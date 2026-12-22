@@ -1,0 +1,37 @@
+services:
+  pool:
+    image: ghcr.io/benjamin-wilson/public-pool:96a9202@sha256:969aaef9ef0d8d4b5ba0450a184d3d2bb86aa0c92aa57bb33f6ed69468c41bc0
+    environment:
+      NODE_ENV: production
+      NODE_RPC: ${RAITARO_BITCOIN_URL}
+      NET: ${RAITARO_NETWORK}
+      BITCOIN_RPC_USER: raitaro
+      BITCOIN_RPC_PASSWORD: none
+      BITCOIN_RPC_PORT: "8332"
+      BITCOIN_RPC_TIMEOUT: "10000"
+      API_PORT: "3334"
+      STRATUM_PORT: "3333"
+      API_SECURE: "false"
+      POOL_IDENTIFIER: Raitaro
+    volumes:
+      - ./data:/public-pool/DB
+    # Signet has the addresses of testnet.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        export NETWORK=$$NET BITCOIN_RPC_URL=$${NODE_RPC%:8332/}
+        [ "$$NET" != signet ] || NETWORK=testnet
+        exec node dist/main
+  web:
+    image: ghcr.io/benjamin-wilson/public-pool-ui:ad4bb5b@sha256:bee4523a8f495268328a0e8f6ec50af856ed00ea43d9c83a83608e00fd4a9e5e
+    # One port for the page and the API behind it.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        printf '%s\n' ':80 {' 'handle /api/* {' 'reverse_proxy pool:3334' '}' 'handle {' 'root * /var/www/html' 'try_files {path} /index.html' 'file_server' '}' '}' > /etc/Caddyfile
+        # What is missing here the page would fill in with addresses of public-pool.io.
+        echo 'window.__PUBLIC_POOL_CONFIG__ = { API_URL: location.origin, STRATUM_URL: location.hostname + ":3333", SECURE_STRATUM_URL: "", STRATUM_V2_URL: "", PPLNS_STRATUM_URL: "", PPLNS_SECURE_STRATUM_URL: "", PPLNS_STRATUM_V2_URL: "", PPLNS_DATUM_URL: "" }' > /var/www/html/assets/runtime-config.js
+        # This pool has no TLS port; an empty address hides that line, too.
+        sed -i 's/`$${window.location.hostname}:4333`/""/' /var/www/html/main.*.js
+        exec caddy run --config /etc/Caddyfile
+    depends_on: [pool]

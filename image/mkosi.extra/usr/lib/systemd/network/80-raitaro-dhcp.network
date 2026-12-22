@@ -1,0 +1,11 @@
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes
+MulticastDNS=yes
+LLMNR=no
+
+[DHCPv4]
+ClientIdentifier=mac

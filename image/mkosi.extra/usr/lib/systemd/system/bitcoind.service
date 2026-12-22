@@ -1,0 +1,26 @@
+[Unit]
+Description=Bitcoin daemon
+After=network-online.target tor.service
+Wants=network-online.target
+RequiresMountsFor=/data
+ConditionPathExists=/data/bitcoin/bitcoin.conf
+
+[Service]
+Type=notify
+NotifyAccess=all
+User=bitcoin
+Group=bitcoin
+ExecStart=/usr/bin/bitcoind -conf=/data/bitcoin/bitcoin.conf -datadir=/data/bitcoin -startupnotify='systemd-notify --ready' -shutdownnotify='systemd-notify --stopping'
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=infinity
+TimeoutStopSec=600
+UMask=0027
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/data/bitcoin
+ProtectHome=yes
+NoNewPrivileges=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
