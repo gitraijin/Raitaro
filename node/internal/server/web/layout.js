@@ -3,7 +3,8 @@
 // a finger or the menu. It is kept on the node, so that every browser, every
 // address and every machine of a cluster shows the same desktop.
 // LAYOUT: icons {mode: sorted|free, at: {app: [column, row]}}, widgets [ids],
-// dock {side: left|right|bottom, style: bar|float, pins: [ids] or null},
+// dock {side: left|right|bottom, style: bar|float, pins: [ids] or null,
+// fold: true when the pages are put away and only the apps are there},
 // seen and cleared: until when the bell was read, emptied.
 
 const SIDES = ['left', 'right', 'bottom'], STYLES = ['bar', 'float']
@@ -13,7 +14,7 @@ function cleanLayout(x) {
   return {
     icons: { mode: x?.icons?.mode === 'free' ? 'free' : 'sorted', at: Object.fromEntries(Object.entries(x?.icons?.at || {}).filter(([, p]) => spot(p))) },
     widgets: strings(x?.widgets),
-    dock: { side: SIDES.includes(x?.dock?.side) ? x.dock.side : 'left', style: STYLES.includes(x?.dock?.style) ? x.dock.style : 'bar', pins: strings(x?.dock?.pins) },
+    dock: { side: SIDES.includes(x?.dock?.side) ? x.dock.side : 'left', style: STYLES.includes(x?.dock?.style) ? x.dock.style : 'bar', pins: strings(x?.dock?.pins), fold: x?.dock?.fold === true },
     seen: Number(x?.seen) || 0, cleared: Number(x?.cleared) || 0,
   }
 }
@@ -50,7 +51,8 @@ const pinOf = id => 'app:' + id
 // Until somebody touches it, the dock has the pages and every app that runs.
 const pins = () => LAYOUT.dock.pins || [...FIRST_PINS, ...APPS.filter(a => a.installed && a.running).map(a => pinOf(a.id))]
 const pinApp = pin => pin.startsWith('app:') ? APPS.find(a => a.id === pin.slice(4) && a.installed) : null
-const shownPins = () => pins().filter(p => Object.hasOwn(PAGES, p) || pinApp(p))
+const isPage = pin => Object.hasOwn(PAGES, pin)
+const shownPins = () => pins().filter(p => isPage(p) ? !LAYOUT.dock.fold : pinApp(p))
 const isPinned = pin => pins().includes(pin)
 // Every change goes through here, with the ones that are not shown kept in place.
 function setPins(f) { setLayout(l => { const list = [...pins()]; l.dock.pins = f(list) || list }) }
@@ -88,15 +90,27 @@ function renderDock() {
     return e
   }))
   for (const e of $('rail-pins').children) e.toggleAttribute('aria-current', e.dataset.pin === at[0] || at[0] === 'app' && e.dataset.pin === pinOf(at[1]))
+  renderFold(at[0])
   fitDock()
 }
+// One button puts all pages (everything in the dock that is no app) away and
+// brings them back. It is lit while the open page is among those put away.
+function renderFold(page) {
+  const b = $('rail-fold'), { fold } = LAYOUT.dock
+  b.hidden = !pins().some(isPage)
+  b.setAttribute('aria-expanded', String(!fold))
+  b.setAttribute('aria-label', t(fold ? 'dock.unfold' : 'dock.fold'))
+  b.toggleAttribute('aria-current', fold && isPage(page) && isPinned(page))
+  put(b, fold, () => sign(fold ? 'pages' : 'up'))
+}
+$('rail-fold').addEventListener('click', () => { $('tip').hidden = true; setLayout(l => { l.dock.fold = !l.dock.fold }) })
 // The icons move closer together until they are too small; then the dock scrolls.
 function fitDock() {
   const rail = $('rail'), box = $('rail-pins'), n = box.children.length
   if (!n || rail.hidden) return
   const flat = lying(), [most, least] = flat ? [58, 44] : [52, 38]
   const size = e => { const r = e.getBoundingClientRect(); return flat ? r.width : r.height }
-  const room = (flat ? innerWidth : innerHeight) - size($('rail-home')) - size($('rail-end')) - (LAYOUT.dock.style === 'float' && innerWidth > 760 ? 66 : 44)
+  const room = (flat ? innerWidth : innerHeight) - size($('rail-home')) - size($('rail-fold')) - size($('rail-end')) - (LAYOUT.dock.style === 'float' && innerWidth > 760 ? 66 : 44)
   const slot = Math.max(least, Math.min(most, Math.floor(room / n)))
   rail.style.setProperty('--slot', slot + 'px')
   box.classList.toggle('scrolls', slot * n > room + 1)
@@ -115,7 +129,7 @@ $('rail').addEventListener('contextmenu', e => {
 
 // The name of what the pointer is on. Outside of the dock, which would cut it off.
 function showTip(e) {
-  const a = drag?.on ? null : e.target.closest?.('#rail a, #bell'), tip = $('tip')
+  const a = drag?.on ? null : e.target.closest?.('#rail a, #rail-fold, #bell'), tip = $('tip')
   if (!a || e.type === 'pointerover' && e.pointerType !== 'mouse') { tip.hidden = true; return }
   tip.textContent = a.querySelector('span:last-child')?.textContent || a.getAttribute('aria-label')
   tip.hidden = false

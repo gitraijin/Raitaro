@@ -101,15 +101,18 @@ body[data-dock=right] { --at-left: 0px; --at-right: var(--dock); }
 body[data-dock=bottom] { --at-left: 0px; --at-bottom: var(--dock); }
 #rail { --slot: 52px; position: fixed; z-index: 4; display: flex; flex-direction: column; align-items: center; background: var(--rail-ground); backdrop-filter: blur(18px); border: 0 solid var(--veil);
   inset: 0 auto 0 0; width: var(--rail); padding: 14px 0 12px; border-right-width: 1px; }
-#rail a, #bell { position: relative; flex: none; display: grid; place-items: center; width: 100%; height: var(--slot); padding: 0; border-radius: 0; color: var(--muted); background: none; -webkit-touch-callout: none; }
-#rail a:hover, #rail a[aria-current], #bell:hover:not(:disabled), #bell[aria-expanded=true] { color: var(--gold); background: none; }
+#rail a, #bell, #rail-fold { position: relative; flex: none; display: grid; place-items: center; width: 100%; height: var(--slot); padding: 0; border-radius: 0; color: var(--muted); background: none; -webkit-touch-callout: none; }
+#rail a:hover, #rail a[aria-current], #bell:hover:not(:disabled), #bell[aria-expanded=true], #rail-fold:hover:not(:disabled), #rail-fold[aria-current] { color: var(--gold); background: none; }
 #rail a::before { content: ""; position: absolute; left: 0; top: 50%; width: 4px; height: 0; border-radius: 0 4px 4px 0; background: var(--gold); transition: height .2s, width .2s; transform: translateY(-50%); }
 #rail a:hover::before { height: 12px; }
 #rail a[aria-current]::before { height: calc(var(--slot) * .58); }
 #rail a > span:last-child { display: none; }
-#rail a:focus-visible, #bell:focus-visible { outline-offset: -4px; }
+#rail a:focus-visible, #bell:focus-visible, #rail-fold:focus-visible { outline-offset: -4px; }
 #rail #rail-home { height: 52px; margin-bottom: 8px; color: var(--gold); }
 #rail-home svg { width: 42px; height: 42px; }
+#rail-fold { height: 30px; }
+#rail-fold[aria-expanded=false] { height: 52px; }
+#rail-fold[hidden] { display: none; }
 #rail-pins { flex: 0 1 auto; min-height: 0; min-width: 0; width: 100%; display: flex; flex-direction: column; overflow: hidden; scrollbar-width: none; }
 #rail-pins::-webkit-scrollbar { display: none; }
 #rail-pins.scrolls { overflow: hidden auto; overscroll-behavior: contain; mask-image: linear-gradient(transparent, #000 14px calc(100% - 14px), transparent); }
@@ -129,6 +132,9 @@ body[data-dock=bottom] { --at-left: 0px; --at-bottom: var(--dock); }
 [data-dock=bottom] #rail a:hover::before { width: 12px; }
 [data-dock=bottom] #rail a[aria-current]::before { width: calc(var(--slot) * .58); }
 [data-dock=bottom] #rail #rail-home { width: 58px; height: 100%; margin: 0 8px 0 0; }
+[data-dock=bottom] #rail-fold { width: 32px; height: 100%; }
+[data-dock=bottom] #rail-fold[aria-expanded=false] { width: 58px; height: 100%; }
+[data-dock=bottom] #rail-fold .sign-up { transform: rotate(-90deg); }
 [data-dock=bottom] #rail-pins { width: auto; height: 100%; flex-direction: row; }
 [data-dock=bottom] #rail-pins.scrolls { overflow: auto hidden; mask-image: linear-gradient(90deg, transparent, #000 14px calc(100% - 14px), transparent); }
 [data-dock=bottom] #rail-pins .tile { width: min(44px, calc(var(--slot) - 6px)); }
@@ -434,6 +440,9 @@ dialog .quiet { background: var(--panel); }
   body[data-dock][data-dock-style] #rail a[aria-current]::before { width: 28px; }
   body[data-dock][data-dock-style] #rail #rail-home { width: 52px; height: 100%; margin: 0; }
   #rail-home svg { width: 36px; height: 36px; }
+  body[data-dock][data-dock-style] #rail-fold { width: 32px; height: 100%; }
+  body[data-dock][data-dock-style] #rail-fold[aria-expanded=false] { width: 48px; }
+  #rail-fold .sign-up { transform: rotate(-90deg); }
   body[data-dock][data-dock-style] #rail-pins { width: auto; height: 100%; flex-direction: row; }
   body[data-dock][data-dock-style] #rail-pins.scrolls { overflow: auto hidden; mask-image: linear-gradient(90deg, transparent, #000 14px calc(100% - 14px), transparent); }
   body[data-dock][data-dock-style] #rail-end { width: 52px; min-width: 0; height: 100%; margin: 0 0 0 auto; padding: 0; }

@@ -508,6 +508,8 @@ const DESK = {
   'dock.later': ['Move back in the dock', 'In der Leiste nach hinten', 'Atrasar en la barra', 'Reculer dans la barre', 'Sposta indietro nella barra', 'ドックで後ろへ', 'Recuar na barra', 'Ближе к концу панели', '在程序坞中后移'],
   'dock.add': ['Add to the dock', 'In die Leiste legen', 'Añadir a la barra', 'Ajouter à la barre', 'Aggiungi alla barra', 'ドックに追加', 'Pôr na barra', 'Закрепить на панели', '添加到程序坞'],
   'dock.drop': ['Remove from the dock', 'Aus der Leiste entfernen', 'Quitar de la barra', 'Enlever de la barre', 'Togli dalla barra', 'ドックから外す', 'Tirar da barra', 'Убрать с панели', '从程序坞移除'],
+  'dock.fold': ['Only show apps', 'Nur Apps zeigen', 'Mostrar solo las apps', 'Afficher seulement les applis', 'Mostra solo le app', 'アプリだけを表示', 'Mostrar só as apps', 'Показывать только приложения', '只显示应用'],
+  'dock.unfold': ['Show all icons', 'Alle Symbole zeigen', 'Mostrar todos los iconos', 'Afficher toutes les icônes', 'Mostra tutte le icone', 'すべてのアイコンを表示', 'Mostrar todos os ícones', 'Показать все значки', '显示所有图标'],
   'dock.edit': ['Dock settings', 'Leiste einstellen', 'Ajustes de la barra', 'Réglages de la barre', 'Impostazioni della barra', 'ドックの設定', 'Definições da barra', 'Настройки панели', '程序坞设置'],
   'icons.title': ['App icons', 'App-Symbole', 'Iconos de apps', 'Icônes des applis', 'Icone delle app', 'アプリのアイコン', 'Ícones das apps', 'Значки приложений', '应用图标'],
   'icons.sorted': ['Sorted', 'Geordnet', 'Ordenados', 'Triées', 'Ordinate', '自動整列', 'Ordenados', 'По порядку', '自动排列'],
