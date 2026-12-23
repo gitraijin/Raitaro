@@ -73,5 +73,5 @@ turned off.
 
 ## License
 
-[AGPL-3.0](LICENSE). Fonts, xterm.js and the logos of the apps belong to their projects and keep their own
+[AGPL-3.0-only](LICENSE). Fonts, xterm.js and the logos of the apps belong to their projects and keep their own
 terms (see the license files next to them).
