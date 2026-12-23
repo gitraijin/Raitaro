@@ -569,7 +569,7 @@ function clusterWindow() {
     group(t('cl.machines'), h('ul', { className: 'members' }, c.members.map(m => {
       const state = memberState(m, c)
       return h('li', {}, h('div', {}, h('b', {}, m.name), h('small', {}, t('cl.role.' + m.role) + (m.self ? ' · ' + t('cl.this') : ''))),
-        lamp({ active: 'on', standby: 'ok', votes: 'ok', catching: 'wait', waiting: 'wait', offline: 'bad' }[state], t('cl.' + state)),
+        lamp({ active: 'on', standby: 'ok', votes: 'ok', copies: 'ok', catching: 'wait', waiting: 'wait', offline: 'bad' }[state], t('cl.' + state)),
         m.in_sync && !m.active && S.setup.chain !== 'witness' && btn(t('cl.switch'), () => switchTo(m), 'quiet'))
     }))),
     group(t('cl.vip'), h('p', {}, t('cl.vip.text')), h('div', { className: 'command' }, h('code', {}, c.vip || t('cl.vip.none')),

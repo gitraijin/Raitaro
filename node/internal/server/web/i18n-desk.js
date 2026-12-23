@@ -307,6 +307,7 @@ const DESK = {
   'cl.role.witness': ['Witness', 'Zeuge', 'Testigo', 'Témoin', 'Testimone', 'ウィットネス', 'Testemunha', 'Свидетель', '见证节点'],
   'cl.active': ['Active', 'Aktiv', 'Activa', 'Active', 'Attiva', 'アクティブ', 'Ativa', 'Активна', '活动'],
   'cl.standby': ['Ready to take over', 'Bereit zu übernehmen', 'Lista para relevar', 'Prête à prendre le relais', 'Pronta a subentrare', '引き継ぎ可能', 'Pronta a assumir', 'Готова принять роль', '随时可接管'],
+  'cl.copies': ['Copies along', 'Kopiert mit', 'Copia también', 'Copie aussi', 'Copia anch’essa', 'コピー中', 'Também copia', 'Тоже копирует', '同步复制'],
   'cl.catching': ['Catching up', 'Holt auf', 'Poniéndose al día', 'Rattrape son retard', 'Si sta aggiornando', '追いつき中', 'A recuperar', 'Догоняет', '追赶中'],
   'cl.waiting': ['Waiting', 'Wartet', 'Esperando', 'En attente', 'In attesa', '待機中', 'À espera', 'Ждёт', '等待中'],
   'cl.online': ['{n} of {m} online', '{n} von {m} online', '{n} de {m} en línea', '{n} sur {m} en ligne', '{n} di {m} online', '{m} 台中 {n} 台オンライン', '{n} de {m} online', 'В сети {n} из {m}', '{m} 台中 {n} 台在线'],

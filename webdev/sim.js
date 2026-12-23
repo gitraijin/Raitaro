@@ -34,7 +34,7 @@
     active = 'm1'
     vip = '10.0.0.99'
     members = [M('kaminari', 'm1', 'full'), M('inazuma', 'm2', 'full', { in_sync: true }), M('mimamori', 'm3', 'witness')]
-    if (name === 'five') members.push(M('arashi', 'm4', 'prune'), M('kumo', 'm5', 'prune'))
+    if (name === 'five') members.splice(1, 1, ...['inazuma', 'arashi', 'kumo'].map((n, i) => M(n, 'm' + (i ? i + 3 : 2), 'prune', { in_sync: !i })))
     if (name === 'catching') members[1].in_sync = false
     if (name === 'minority') { active = ''; members[1].online = members[2].online = members[1].in_sync = false }
     if (name === 'failover') {

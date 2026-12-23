@@ -2,7 +2,7 @@
 # Postgres alone on a single node, under Patroni in a cluster. Same data.
 set -e
 if [ -s /data/postgres/patroni.yml ]; then
-  exec /usr/bin/patroni /data/postgres/patroni.yml
+  exec /usr/lib/raitaro/patroni /data/postgres/patroni.yml
 fi
 BIN=/usr/lib/postgresql/17/bin
 [ -s "$PGDATA/PG_VERSION" ] || $BIN/initdb --data-checksums --encoding=UTF8 --locale=C.UTF-8 --auth=peer

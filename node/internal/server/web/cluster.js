@@ -22,7 +22,11 @@ function memberState(m, c) {
   if (!m.online && !m.active) return 'offline'
   if (m.active) return 'active'
   if (m.role === 'witness') return 'votes'
-  return m.in_sync ? 'standby' : c.active ? 'catching' : 'waiting'
+  if (m.in_sync) return 'standby'
+  if (!c.active) return 'waiting'
+  // One copy is certain to have everything, that one takes over. The others copy too, and
+  // one of them moves up when it is needed.
+  return c.members.some(o => o.in_sync) ? 'copies' : 'catching'
 }
 
 // Where everything goes, for a given width. text says on which side of a
@@ -31,13 +35,15 @@ function clusterLayout(c, W) {
   const active = c.members.find(m => m.active)
   const others = c.members.filter(m => m !== active)
   const n = others.length, at = new Map()
-  if (W >= 620) {
+  if (W >= 760) {
+    // The names at the right need their room.
+    const x = Math.min(W * .77, W - (n > 2 ? 265 : 235))
     const H = Math.max(400, n * 160 + 40), mid = H / 2
     if (active) at.set(active, { x: W * .5, y: mid - 12, r: 66, text: 'below' })
     others.forEach((m, i) => at.set(m, {
-      x: W * .77 + (n > 2 && i % 2 ? 30 : 0), y: n === 1 ? mid - 12 : 95 + i * (H - 190) / (n - 1), r: m.role === 'witness' ? 32 : 46, text: 'right',
+      x: x + (n > 2 && i % 2 ? 30 : 0), y: n === 1 ? mid - 12 : 95 + i * (H - 190) / (n - 1), r: m.role === 'witness' ? 32 : 46, text: 'right',
     }))
-    return { W, H, active, at, wide: true, clients: { x: 74, y: mid - 12 }, vip: { x: W * .275, y: mid - 12 } }
+    return { W, H, active, at, wide: true, clients: { x: 88, y: mid - 12 }, vip: { x: W * .275, y: mid - 12 } }
   }
   // More than two do not fit side by side: a column, with the lines in lanes
   // at its left.
@@ -121,7 +127,8 @@ function clusterPicture(c, width, struck) {
     for (const m of c.members) {
       if (m === active || m.role === 'witness' || !m.online) continue
       const q = at.get(m)
-      lines.append(flow('copy' + (m.in_sync ? '' : ' late'), L.lanes ? lane(p, q, 38) : curve(p, q, p.r + 10, q.r + 8, 0), m.in_sync ? 4 : 2, m.in_sync ? 2.2 : 4.5))
+      const late = memberState(m, c) === 'catching'
+      lines.append(flow('copy' + (late ? ' late' : ''), L.lanes ? lane(p, q, 38) : curve(p, q, p.r + 10, q.r + 8, 0), late ? 2 : 4, late ? 4.5 : 2.2))
     }
     const end = L.wide ? { x: p.x, y: p.y } : p
     const via = c.vip ? L.vip : null

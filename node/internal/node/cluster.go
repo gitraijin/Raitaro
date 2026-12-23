@@ -30,13 +30,14 @@ import (
 //   - lnd runs only next to that primary, see lease.go.
 
 const (
-	clusterFile = StateDir + "/private/cluster.json"
-	wgIface     = "wg-raitaro"
-	wgPort      = "51820"
-	peerPort    = "7446"
-	memberKey   = "/raitaro/members/"
-	leaderKey   = "/service/raitaro/leader"
-	syncKey     = "/service/raitaro/sync"
+	clusterFile    = StateDir + "/private/cluster.json"
+	wgIface        = "wg-raitaro"
+	wgPort         = "51820"
+	peerPort       = "7446"
+	memberKey      = "/raitaro/members/"
+	leaderKey      = "/service/raitaro/leader"
+	syncKey        = "/service/raitaro/sync"
+	patroniMembers = "/service/raitaro/members/"
 
 	unitEtcd = "raitaro-etcd.service"
 )
@@ -898,12 +899,16 @@ func (n *Node) ClusterStatus(ctx context.Context) *api.Cluster {
 	for range c.Members {
 		<-done
 	}
+	var live map[string]bool
+	if c.Secrets == nil {
+		live, _ = liveData(ctx, c)
+	}
 	data, standbys, voters := 0, 0, 0
 	for i, m := range c.Members {
 		s := api.Member{Name: m.Name, ID: m.node(), Role: m.Role, Self: m.ID == c.Self, Online: online[i] || m.ID == c.Self,
 			Active: leader == m.node(), InSync: slices.Contains(standby, m.node()), Voter: m.Vote == voteMember}
 		if c.Secrets == nil && m.data() && m.ID != c.Self {
-			s.Online = s.Active || s.InSync // a witness may not ask the others
+			s.Online = s.Active || s.InSync || live[m.node()] // a witness may not ask the others
 		}
 		if s.Active {
 			out.Active = m.Name

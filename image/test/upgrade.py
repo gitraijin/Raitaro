@@ -145,7 +145,7 @@ def change(version):
     # more, later it is "update".
     for a in APPS:
         if version.startswith("0.2."): app(f"install {a}"); app(f"restart {a}")
-        else: app(f"update {a}")
+        else: app(f"update {a}", check=False)  # not every version brings newer apps; see below
     if not version.startswith("0.2."):
         left = [a for a in APPS if "no newer version" not in app(f"update {a}", check=False)]
         check(f"{version}: the updates of its apps were offered and are taken", not left, left)

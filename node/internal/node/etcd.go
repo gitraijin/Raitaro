@@ -192,6 +192,17 @@ func leaderName(ctx context.Context, c *Cluster) (string, error) {
 	return string(kvs[0].Value), nil
 }
 
+// liveData: the machines whose database reported within the last TTL. The keys go away
+// by themselves.
+func liveData(ctx context.Context, c *Cluster) (map[string]bool, error) {
+	kvs, err := etcdGet(ctx, c, patroniMembers, true)
+	live := map[string]bool{}
+	for _, kv := range kvs {
+		live[strings.TrimPrefix(string(kv.Key), patroniMembers)] = true
+	}
+	return live, err
+}
+
 func syncStandby(ctx context.Context, c *Cluster) ([]string, error) {
 	kvs, err := etcdGet(ctx, c, syncKey, false)
 	if err != nil || len(kvs) == 0 {

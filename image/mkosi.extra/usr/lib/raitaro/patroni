@@ -1,0 +1,25 @@
+#!/usr/bin/python3
+"""Patroni, which also looks for new voters when it is told to read its settings again.
+
+By itself it asks etcd for the list of voters only every ten TTLs, 200 seconds. In a
+cluster that was just made it knew nobody but the first machine until then: when that
+one failed, the others asked nobody else and none took over. raitarod reloads Patroni
+whenever a voter was added.
+"""
+import sys
+
+from patroni.__main__ import main
+from patroni.dcs.etcd import AbstractEtcdClientWithFailover as Client
+
+read_settings = Client.reload_config
+
+
+def reload_config(self, config):
+    read_settings(self, config)
+    self._machines_cache_updated = 0  # its next request asks for the list first
+
+
+Client.reload_config = reload_config
+
+if __name__ == "__main__":
+    sys.exit(main())
