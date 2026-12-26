@@ -1,6 +1,6 @@
 id: hermes
 name: Hermes Agent
-version: 0.23.6-2
+version: 1.0.3
 author: Nous Research
 description: A personal agent that remembers and learns new skills, in the browser or through messengers. It works in a box of its own and sees nothing of the node. It needs a language model, from a provider or one of your own in the home network.
 needs: [internet]

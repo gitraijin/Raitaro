@@ -1,6 +1,6 @@
 id: pihole
 name: Pi-hole
-version: 2026.11.0
+version: 2026.12.0
 author: Pi-hole
 description: Blocks advertising and trackers for the whole home network. Enter the address of this node as the DNS server in your router. The names it does not block it asks Quad9 for, encrypted.
 needs: [dns, internet]

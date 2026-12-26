@@ -1,6 +1,6 @@
 id: ollama
 name: Ollama
-version: 0.40.21-4
+version: 0.40.21-5
 skip: [models]
 author: Ollama, Open WebUI
 description: Language models on your own hardware, with a page to chat with them and to fetch new ones. The first one to open it makes the account of the administrator. Programs reach the models on port 11434, without a password. A graphics card makes it fast; without one take small models.

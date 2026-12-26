@@ -1,6 +1,6 @@
 id: files
 name: Files
-version: 2.1.0-2
+version: 2.1.1
 author: FileBrowser Quantum
 description: Upload, sort, open and share files in the browser. Immich and Jellyfin on the same machine see the same folder.
 needs: [files]

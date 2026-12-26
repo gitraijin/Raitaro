@@ -72,7 +72,7 @@
 
   // Updates of Raitaro: the witness first, then the standbys, the active one last.
   let roll = null
-  const upd = { check: true, count: true, checked: Math.floor(start / 1000) - 7200 }, NEXT = '0.4.2'
+  const upd = { check: true, count: true, checked: Math.floor(start / 1000) - 7200 }, NEXT = '0.4.3'
   const done = {}
   const nodeVersion = () => done[members?.find(m => m.self)?.id || 'm1'] || '0.3.26'
   function updates() {

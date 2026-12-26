@@ -9,7 +9,7 @@ services:
     volumes:
       - ./models:/root/.ollama
   chat:
-    image: docker.io/openwebui/open-webui:0.13.5-slim@sha256:f5c36d2d6c39fa6dac100ef6907d741b9571ab3d7be2368a06fa6fc13c35e25f
+    image: docker.io/openwebui/open-webui:0.14.3-slim@sha256:89dc128359c27d7380dc6096b03a53d3a5e9740289e859086b25acd1a3762b47
     mem_limit: 2g
     environment:
       OLLAMA_BASE_URL: http://web:11434

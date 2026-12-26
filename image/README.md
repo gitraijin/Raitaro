@@ -15,6 +15,7 @@ RAITARO_SIGN_KEY=.. RAITARO_SIGN_CERT=.. ./build-installer.sh   # out/raitaro_<v
                     # slot by UUID, one ESP-full abort with rollback (~30-45 min)
 ./test.sh installer # the ISO as a disc and as a stick: install, then start the machine
 ./test.sh upgrade FROM TO   # a node in use, with a channel and all apps, to another version and back
+./test.sh store-apps FROM TO # Files, Pi-hole, Hermes and Ollama over an update, then their own
 ./test.sh docker FROM TO    # the container: first start, update inside, stop, new container
 cd ../node && go test ./...
 ```

@@ -145,7 +145,8 @@ in the same box as anybody else's. An installed one keeps its version until the 
 takes the newer one of the image (`raitaro app update <id>`, as with the apps that are part
 of the image), so **every change to a
 package needs a higher version**, also one of its compose file only (`3.3.2-1`).
-Images are pinned by digest, to releases that are at least two weeks old.
+Images are pinned by digest, to releases that are at least two weeks old; only one that
+closes security holes may be younger.
 
 | App | | Good to know |
 | --- | --- | --- |
