@@ -3,7 +3,7 @@
 # Later: apps come from signed app stores (git repos) others can push to.
 id: btcpay
 name: BTCPay Server
-version: 2.4.7
+version: 2.5.1
 description: Accept bitcoin and Lightning payments: invoices, point of sale, crowdfunding, Lightning address.
 needs: [bitcoind, lnd]
 data: /data/apps/btcpay
@@ -18,7 +18,7 @@ sync: [btcpay, nbxplorer, plugins]
 shares: postgres
 # Backup: sudo raitaro app dump btcpay | gzip > btcpay.sql.gz
 dump: postgres dump.sh
-# Prometheus samples (invoices, payjoin payments), see metrics.sh.
+# Prometheus samples (invoices, payjoin payments up to BTCPay 2.4), see metrics.sh.
 metrics: postgres metrics.sh
 # Its web page, as the browser opens it; {host} is this node.
 open: http://{host}:23000

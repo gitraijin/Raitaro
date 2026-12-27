@@ -37,6 +37,7 @@ def regtest():
               and vm.ssh("sudo touch /usr/x 2>&1", check=False).endswith("Read-only file system"))
         check("boots one UKI", vm.ssh("sudo ls /boot/EFI/Linux").endswith(".efi") and "initrd=" not in vm.ssh("cat /proc/cmdline"), vm.ssh("cat /proc/cmdline"))
         check("image ships no ssh host key", vm.ssh("ls /etc/ssh/ssh_host_* 2>/dev/null; true") == "")
+        check("the ports of our programs are not given to others", "32838" in vm.ssh("cat /proc/sys/net/ipv4/ip_local_reserved_ports"))
         check("no database before setup", "inactive" in vm.ssh("systemctl is-active raitaro-postgres", check=False))
         # The product image limits the raitaro login's sudo to what an admin
         # needs (journalctl, systemctl status|restart for the Raitaro units,

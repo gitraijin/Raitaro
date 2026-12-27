@@ -1,7 +1,7 @@
 # Raitaro app manifest, see apps/btcpay/app.yml.
 id: monitoring
 name: Monitoring
-version: node-exporter 1.13.1, process-exporter 0.8.7, alloy 1.22.0
+version: node-exporter 1.13.1, process-exporter 0.8.7, alloy 1.22.1
 description: Metrics for Prometheus (node-exporter 9100 with the node's bitcoind/lnd/Electrum/app metrics, process-exporter 9256) on the tailnet, and the journal to a Loki server if one is set (loki-url in the secrets).
 needs: []
 asks: loki-url?

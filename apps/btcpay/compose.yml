@@ -52,6 +52,15 @@ services:
   btcpayserver:
     <<: *common
     image: ${BTCPAY_IMAGE}
+    # lnd's certificate is its own: BTCPay knows it by the fingerprint, taken anew
+    # at every start. (Since 2.5 it ignores allowinsecure=true.)
+    entrypoint:
+      - bash
+      - -c
+      - |
+        pin=$$(sed '/-----/d' /lnd-tls.cert | base64 -d | sha256sum | cut -c1-64)
+        export BTCPAY_BTCLIGHTNING="$$BTCPAY_BTCLIGHTNING;certthumbprint=$$pin"
+        exec /app/docker-entrypoint.sh
     environment:
       BTCPAY_NETWORK: ${RAITARO_NETWORK}
       BTCPAY_BIND: 0.0.0.0:23000
@@ -60,7 +69,7 @@ services:
       BTCPAY_BTCEXPLORERURL: http://127.0.0.1:32838/
       BTCPAY_POSTGRES: User ID=btcpay;Password=${POSTGRES_PASSWORD};Host=127.0.0.1;Port=${DB_PORT:-5432};Application Name=btcpayserver;MaxPoolSize=${DB_POOL:-100};Database=btcpayserver${RAITARO_NETWORK}
       BTCPAY_EXPLORERPOSTGRES: User ID=btcpay;Password=${POSTGRES_PASSWORD};Host=127.0.0.1;Port=${DB_PORT:-5432};Application Name=btcpayserver;MaxPoolSize=${DB_POOL:-80};Database=nbxplorer${RAITARO_NETWORK}
-      BTCPAY_BTCLIGHTNING: type=lnd-rest;server=https://127.0.0.1:8080/;macaroonfilepath=/lnd/admin.macaroon;allowinsecure=true
+      BTCPAY_BTCLIGHTNING: type=lnd-rest;server=https://127.0.0.1:8080/;macaroonfilepath=/lnd/admin.macaroon
       BTCPAY_DEBUGLOG: btcpay.log
       BTCPAY_UPDATEURL: ""
     volumes:
@@ -69,5 +78,7 @@ services:
       - /data/apps/btcpay/nbxplorer:/root/.nbxplorer
       # Only the macaroons, not the wallet or its password.
       - /data/lnd/data/chain/bitcoin/${RAITARO_NETWORK}:/lnd:ro
+      # Never made by Docker: a folder of this name would stop lnd.
+      - { type: bind, source: /data/lnd/tls.cert, target: /lnd-tls.cert, read_only: true, bind: { create_host_path: false } }
     depends_on:
       - nbxplorer

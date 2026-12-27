@@ -96,9 +96,12 @@ def secrets():
     return set(vm.ssh("sudo sh -c 'cd /data/raitaro/secrets && find . -type f -exec sha256sum {} +'").splitlines())
 
 
-def apps_answer(when):
+def apps_answer(when, lightning=True):
     who = lambda: json.loads(http(23000, "/api/v1/users/me", token=key)[1])["email"]
     check(f"{when}: BTCPay knows its user", wait("btcpay", who, 300) == LOGIN.split(":")[0])
+    if lightning:
+        node = lambda: json.loads(http(23000, "/api/v1/server/lightning/BTC/info", token=key)[1])["nodeURIs"][0]
+        check(f"{when}: BTCPay reaches lnd", wait("btcpay and lnd", node, 60).startswith(status()["lightning"]["pubkey"]))
     tip = str(status()["bitcoin"]["blocks"])
     wait("nbxplorer", lambda: json.loads(http(23000, "/api/v1/health")[1])["synchronized"], 180)
     check(f"{when}: BTCPay is in step with the chain", True)
@@ -134,7 +137,9 @@ def change(version):
     pays_both_ways()
     check(f"{version}: payments both ways", True)
     check(f"{version}: every app came back by itself", steady(names), containers())
-    apps_answer(version)
+    # Back on the old version BTCPay is still the newer one until it is updated, too:
+    # up to 0.4.3 that one did not accept lnd's certificate.
+    apps_answer(version, lightning=version != FROM)
     st = wait_verdict(vm)
     check(f"{version}: the update has proven itself", st and st["state"] == "done", st)
     vm.ssh(f"sudo rm -r {d}")
@@ -192,7 +197,7 @@ def main():
     made = http(23000, "/api/v1/users", body=json.dumps({"email": email, "password": password, "isAdministrator": True}))
     check("BTCPay has a user", made[0] in (200, 201) and email in made[1], made)
     global key
-    key = json.loads(http(23000, "/api/v1/api-keys", login=LOGIN, body=json.dumps({"label": "test", "permissions": ["btcpay.user.canviewprofile"]}))[1])["apiKey"]
+    key = json.loads(http(23000, "/api/v1/api-keys", login=LOGIN, body=json.dumps({"label": "test", "permissions": ["btcpay.user.canviewprofile", "btcpay.server.canuseinternallightningnode"]}))[1])["apiKey"]
     vm.ssh("sudo raitaro nwc new kinko-test --budget 1000")
     check("every app runs", steady({n for n in containers()}), containers())
     print("     " + " ".join(sorted(containers())), flush=True)
