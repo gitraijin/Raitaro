@@ -1,0 +1,11 @@
+id: karakeep
+name: Karakeep
+version: 0.36.0
+author: Karakeep
+description: Keeps links, notes and pictures, saves the pages behind them and finds everything again. Works with browser extensions and phone apps. The first account is the one of the administrator. Wants 2 GB of memory.
+needs: [internet]
+cluster: follow
+open: https://{host}:3005/
+gate_free: [/api/]
+ports:
+  - { port: 3005, name: web, access: [lan, tailnet], to: "web:3000", https: true }

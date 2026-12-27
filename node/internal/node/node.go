@@ -286,6 +286,7 @@ func (n *Node) Run(ctx context.Context) {
 	go n.watchTroubles(ctx)
 	go n.watchStores(ctx)
 	go n.watchRelease(ctx)
+	go n.watchTailnetCert(ctx)
 	go n.serveReleases(ctx)
 	go runAppDB(ctx)
 	for {
@@ -631,7 +632,7 @@ func Addresses() []string {
 func (n *Node) Status(ctx context.Context) api.Status {
 	s := api.Status{
 		Version: n.Version, Setup: n.Setup(),
-		Uptime: int64(sysinfo().Uptime), Addresses: Addresses(), DataReady: dataReady(),
+		Uptime: int64(sysinfo().Uptime), Addresses: Addresses(), TailnetName: tailnetName(), DataReady: dataReady(),
 		Problems: []string{}, Services: []api.Service{},
 	}
 	if n.outside != "" {

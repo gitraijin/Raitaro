@@ -1,0 +1,16 @@
+services:
+  desktop:
+    image: ghcr.io/linuxserver/craft-apps:v0.24.6-ls28@sha256:31e373998bf930c8b367f99f85052a6481517a48986ca602046383786c1f6ce0
+    mem_limit: 4g
+    shm_size: 1g
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      TITLE: ArtCraft
+      CUSTOM_USER: artcraft
+      PASSWORD: ${RAITARO_SECRET}
+      DISABLE_SUDO: "true"
+      DISABLE_TERMINALS: "true"
+    volumes:
+      - ./config:/config
+      - files:/projects

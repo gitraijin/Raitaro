@@ -1,0 +1,56 @@
+services:
+  gateway:
+    image: ghcr.io/openclaw/openclaw:2026.12.10@sha256:83932ec7d86b351263a7670bc2bb15614afbbefcfde7d77dc8189e481ab73e22
+    user: "1000:1000"
+    mem_limit: 3g
+    stop_grace_period: 1m
+    environment:
+      HOME: /home/node
+      OPENCLAW_GATEWAY_TOKEN: ${RAITARO_SECRET}
+      ORIGIN: ${RAITARO_URL}
+    volumes:
+      - ./data:/home/node/.openclaw
+    # OpenClaw wants every browser approved on its console, which does not exist here, unless it
+    # connects from the same machine. So this door passes the requests on from inside; the token is
+    # still asked for.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        f=$$HOME/.openclaw/openclaw.json
+        [ -s $$f ] || echo '{"gateway":{"mode":"local","controlUi":{"allowedOrigins":["*"]}}}' > $$f
+        cat > /tmp/door.mjs <<'END'
+        import http from 'node:http'
+        const to = r => {
+          const h = { ...r.headers, host: '127.0.0.1:18790' }
+          for (const k in h) if (/^(forwarded|x-forwarded-.*|x-real-ip)$$/.test(k)) delete h[k]
+          return { host: '127.0.0.1', port: 18790, method: r.method, path: r.url, headers: h }
+        }
+        const s = http.createServer((q, a) => {
+          const o = http.request(to(q), r => { a.writeHead(r.statusCode, r.headers); r.pipe(a) })
+          o.on('error', () => { a.headersSent ? a.destroy() : a.writeHead(502).end('OpenClaw is starting') })
+          a.on('close', () => o.destroy())
+          q.pipe(o)
+        })
+        s.on('upgrade', (q, c, head) => {
+          const o = http.request(to(q))
+          const end = () => { c.destroy(); o.destroy() }
+          c.on('error', end)
+          o.on('error', end)
+          o.on('response', end)
+          o.on('upgrade', (r, up, first) => {
+            const lines = []
+            for (let i = 0; i < r.rawHeaders.length; i += 2) lines.push(r.rawHeaders[i] + ':' + r.rawHeaders[i + 1])
+            c.write(['HTTP/1.1 101 Switching Protocols', ...lines, '', ''].join('\r\n'))
+            c.write(first)
+            up.write(head)
+            up.on('error', end).on('close', end)
+            c.on('close', () => up.destroy())
+            up.pipe(c).pipe(up)
+          })
+          o.end()
+        })
+        s.requestTimeout = 0
+        s.listen(18789, '0.0.0.0')
+        END
+        NODE_USE_ENV_PROXY=0 node /tmp/door.mjs &
+        exec node openclaw.mjs gateway --bind loopback --port 18790

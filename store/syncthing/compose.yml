@@ -1,0 +1,18 @@
+services:
+  web:
+    image: docker.io/syncthing/syncthing:2.2.0@sha256:49a99e4b6c1304ecd7b726a0fc04c6481a51aa47b5b1cecfb7b595f2ef4f9078
+    user: "1000:1000"
+    stop_grace_period: 1m
+    environment:
+      HOME: /var/syncthing
+      STGUIADDRESS: 0.0.0.0:8384
+      STHOMEDIR: /var/syncthing/config
+      PASS: ${RAITARO_SECRET}
+    volumes:
+      - ./data:/var/syncthing
+      - files:/files
+    entrypoint: [sh, -c]
+    command:
+      - |
+        [ -s $$STHOMEDIR/config.xml ] || /bin/syncthing generate --gui-user=admin --gui-password="$$PASS"
+        exec /bin/syncthing serve --no-browser

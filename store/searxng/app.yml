@@ -1,0 +1,11 @@
+id: searxng
+name: SearXNG
+version: 2026.12.12-24d2ed53d
+skip: [cache]
+author: SearXNG
+description: Searches the web in many engines at once, without a profile of you and without advertising. Other programs can ask it, too. The engines see the address of your connection.
+needs: [internet]
+cluster: follow
+open: http://{host}:8888/
+ports:
+  - { port: 8888, name: web, access: [lan, tailnet], to: "web:8080" }

@@ -129,7 +129,10 @@ func (n *Node) serveAppTLS(ctx context.Context, p *pack.Package, number int) (fu
 	}
 	dir := certDir(p.Manifest.ID)
 	var own, node certFile
-	conf := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	conf := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}, GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+		if c := TailnetCert(hello); c != nil {
+			return c, nil
+		}
 		if c := own.load(dir+"/fullchain.pem", dir+"/privkey.pem"); c != nil {
 			return c, nil
 		}

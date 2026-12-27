@@ -1,0 +1,11 @@
+id: ntfy
+name: ntfy
+version: 2.38.4
+author: Philipp Heckel
+description: Sends messages from your programs to your phone. Only who signs in can read and write. A phone needs a real certificate for it.
+needs: [internet]
+cluster: follow
+login: admin
+open: https://{host}:2586/
+ports:
+  - { port: 2586, name: web, access: [lan, tailnet], to: "web:8080", https: true }

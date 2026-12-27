@@ -1,0 +1,12 @@
+id: forgejo
+name: Forgejo
+version: 17.0.3
+author: Forgejo
+description: Your own home for code, with git repositories with issues, pull requests and packages. The first account becomes the administrator; turn off new accounts afterwards. git over ssh is on port 2223.
+needs: [internet]
+cluster: follow
+open: https://{host}:3002/
+gate_free: [/api/]
+ports:
+  - { port: 3002, name: web, access: [lan, tailnet], to: "web:3000", https: true }
+  - { port: 2223, name: ssh, access: [lan, tailnet], to: "web:2222" }

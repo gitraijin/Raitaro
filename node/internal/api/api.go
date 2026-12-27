@@ -211,6 +211,7 @@ type Status struct {
 	Setup       *Setup    `json:"setup,omitempty"`
 	Uptime      int64     `json:"uptime"`
 	Addresses   []string  `json:"addresses"`
+	TailnetName string    `json:"tailnet_name,omitempty"` // has a real certificate, from Tailscale
 	Fingerprint string    `json:"fingerprint"`
 	DataReady   bool      `json:"data_ready"`
 	DiskTotal   uint64    `json:"disk_total"`

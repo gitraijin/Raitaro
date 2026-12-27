@@ -1,0 +1,11 @@
+id: paperless
+name: Paperless-ngx
+version: 3.6.0
+author: Paperless-ngx
+description: Your paper as searchable documents. It reads scans, sorts them and finds them again. Put files into the folder Scans of the shared files and it takes them in. Wants 3 GB of memory.
+needs: [internet, files]
+cluster: follow
+login: admin
+open: http://{host}:8011/
+ports:
+  - { port: 8011, name: web, access: [lan, tailnet], to: "web:8000" }

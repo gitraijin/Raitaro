@@ -1,0 +1,17 @@
+services:
+  web:
+    image: docker.io/linuxserver/transmission:4.1.4@sha256:54d90761b75cac1c2af6901ce6edaac037cbd77ce8624236321e33154602f76a
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      USER: admin
+      PASS: ${RAITARO_SECRET}
+    volumes:
+      - ./config:/config
+      - files:/files
+    entrypoint: [sh, -c]
+    command:
+      - |
+        mkdir -p /files/Downloads && chown 1000:1000 /files/Downloads
+        [ -s /config/settings.json ] || sed 's#"/downloads/complete"#"/files/Downloads"#; s#"incomplete-dir-enabled": true#"incomplete-dir-enabled": false#' /defaults/settings.json > /config/settings.json
+        exec /init

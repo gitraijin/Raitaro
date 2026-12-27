@@ -72,7 +72,7 @@ and `icon.svg` (optional), at most 1 MB. `examples/blockclock` is a small one th
 works.
 
     raitaro app check blockclock          # on any machine with the raitaro program
-    tar c blockclock | ssh raitaro@node raitaro app add -
+    tar c blockclock | ssh raitaro@node sudo raitaro app add -
 
 Then it stands in the store of the desktop, with what it may do, and installs like
 any other app. Adding a newer version updates an installed app. `raitaro app drop
@@ -158,13 +158,28 @@ closes security holes may be younger.
 | `nextcloud` | files, calendar, contacts | |
 | `uptime-kuma` | watches services and tells when one is down | The simple choice next to `monitoring`, which only hands out figures for a Prometheus of your own. It sees the home network and the internet, not the node, the tailnet or other apps |
 | `pihole` | DNS for the home network | |
-| `opencode`, `hermes` | agents | They see nothing of the node |
+| `opencode`, `hermes`, `openclaw` | agents | They see nothing of the node. OpenClaw's page asks for the token only: a small door in its package passes the browser on from inside, so that OpenClaw does not want it approved on a console |
+| `artcraft` | editors for photos, drawings, video and 3D | A Linux desktop in the browser (HTTPS); the shared files are in `/projects`. One desktop for everybody who has the password |
+| `audiobookshelf`, `navidrome`, `romm` | audiobooks, music, old games | They read the shared files; RomM wants `roms/PLATFORM` there |
+| `transmission`, `metube` | torrents, videos from the web | Into `Downloads` and `Videos` of the shared files. Transmission has `network`: torrents do not go through a proxy |
+| `paperless`, `stirling-pdf` | documents, PDFs | Paperless takes in what lands in `Scans` of the shared files |
+| `syncthing` | the same folders on all devices | `network`; only TCP 22000 reaches it from outside, it finds the rest by itself |
+| `actual`, `mealie`, `memos`, `trilium`, `karakeep`, `freshrss` | budget, recipes, notes, bookmarks, news | Actual and Karakeep over HTTPS |
+| `n8n`, `forgejo`, `searxng`, `ntfy`, `changedetection`, `it-tools` | workflows, git, search, messages, watching pages, small tools | SearXNG gets the proxy written into its settings, it does not look for one. git over ssh is on port 2223 |
 | `ollama` | language models, with Open WebUI | On the processor, or on an Intel, AMD or NVIDIA card. Its API is on port 11435 |
 | `vaultwarden` | passwords | HTTPS; phones want a name and a real certificate |
 | `home-assistant` | the smart home | In the home network, but not on the node; Zigbee sticks can be handed over |
 | `backup-server` | keeps the backups of another Raitaro | restic's rest-server; what arrives is encrypted |
 
 The logos belong to the projects, see `webdev/logos/README.md`.
+
+A new app is tried with `image/test.sh store-new ID`: it installs the package of the checkout
+on the test image in `image/out`, uses it, restarts it and shows how much memory it takes.
+
+**From somebody else.** People send apps as pull requests to the public repository, see
+[CONTRIBUTING.md](../CONTRIBUTING.md); `scripts/check-store.sh` runs there by itself. Before the merge:
+read the package, look at the images and why it needs what it needs, try it with `store-new`. After it: a shelf
+in `SHELVES` and, if it wants one, a translated line (`desk.js`, `i18n-desk.js`).
 
 ## A store of your own
 
@@ -203,6 +218,11 @@ and runs the setup again, in a cluster on every machine. Until then it is the ad
 of the node, in a cluster the shared one. The DNS entry is up to you. Then put
 `fullchain.pem` and `privkey.pem` into a folder and run `sudo install-cert FOLDER`, in a
 cluster on every machine that runs the app. NWC links given out before keep the old name.
+
+Under the name Tailscale gives the machine (`https://NAME.TAILNET.ts.net`) the desktop and
+the apps with `https` have a real certificate by themselves, if HTTPS certificates are switched on
+in the tailnet (admin console, DNS). raitarod asks tailscaled for it (`node/internal/node/tailcert.go`).
+Such names stand in the public lists of certificates.
 
 Tailscale needs no auth key: without one, the desktop and `raitaro app status tailscale`
 show a link where you let the machine in, in a cluster one per machine. The shared

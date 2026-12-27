@@ -60,7 +60,7 @@
     else if (list && !active) warnings.push('no machine is active right now')
     return {
       version: nodeVersion(), configured: true, setup: { ...setup }, uptime: 1040000 + Math.floor(minutes * 60),
-      addresses: ['10.0.0.11', '100.64.0.11'], fingerprint: '7D:46:0A:91:3C:EE:58:B2:14:F0:6B:27:9D:C3:71:8A:05:DE:42:96:BB:1F:60:E8:33:A7:5C:09:F4:82:63:4C',
+      tailnet_name: 'node.example.ts.net', addresses: ['10.0.0.11', '100.64.0.11'], fingerprint: '7D:46:0A:91:3C:EE:58:B2:14:F0:6B:27:9D:C3:71:8A:05:DE:42:96:BB:1F:60:E8:33:A7:5C:09:F4:82:63:4C',
       data_ready: true, disk_total: 2e12, disk_free: scene === 'prune' ? 1.4e11 : 1.13e12, problems: scene === 'prune' ? ['the data disk is almost full'] : [],
       services: ['bitcoind', 'postgres', 'lnd', 'tor'].map(name => ({ name, state: name === 'lnd' && mine && !mine.active ? 'inactive' : 'active' })),
       bitcoin: { ready: true, blocks: syncing ? Math.floor(headers * progress) : headers, headers, progress: syncing ? progress : 1, syncing, pruned: setup.chain === 'prune', size: 2.61e10, peers: 11 },
@@ -72,7 +72,7 @@
 
   // Updates of Raitaro: the witness first, then the standbys, the active one last.
   let roll = null
-  const upd = { check: true, count: true, checked: Math.floor(start / 1000) - 7200 }, NEXT = '0.4.4'
+  const upd = { check: true, count: true, checked: Math.floor(start / 1000) - 7200 }, NEXT = '0.4.5'
   const done = {}
   const nodeVersion = () => done[members?.find(m => m.self)?.id || 'm1'] || '0.3.26'
   function updates() {

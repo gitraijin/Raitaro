@@ -1,0 +1,12 @@
+id: syncthing
+name: Syncthing
+version: 2.2.0
+author: Syncthing
+description: Keeps folders the same on all your computers and phones, directly and encrypted, without a cloud. The shared files are in /files.
+needs: [network, files]
+cluster: follow
+login: admin
+open: http://{host}:8384/
+ports:
+  - { port: 8384, name: web, access: [lan, tailnet], to: "web:8384" }
+  - { port: 22000, name: sync, access: [lan, tailnet], to: "web:22000" }

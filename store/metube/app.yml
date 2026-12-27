@@ -1,0 +1,10 @@
+id: metube
+name: MeTube
+version: 2026.12.11
+author: MeTube
+description: Loads videos and music from YouTube and many other sites into the folder Videos of the shared files, where Jellyfin finds them. It has no accounts of its own.
+needs: [internet, files]
+cluster: follow
+open: http://{host}:8081/
+ports:
+  - { port: 8081, name: web, access: [lan, tailnet], to: "web:8081" }

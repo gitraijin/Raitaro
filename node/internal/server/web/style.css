@@ -23,19 +23,15 @@
   --gold: #a63a17; --bright: #c04a22; --on: #fff; --rain: #2e5aa8; --good: #2f7d4f; --bad: #b3261e; --on-bad: #fff; --glass: #fbf7eed9; --rail-ground: #fbf7eeeb; --veil: #0000001f; --shade: #50402040; }
 [data-theme=sakura] { --ink: #f6e4ea; --panel: #fff8fa; --raised: #fbeaf0; --hover: #f4d8e2; --line: #ecccd7; --field: #a97f8f; --paper: #2b1720; --muted: #6d4f5b; --dim: #a5858f; --vote: #876672;
   --gold: #b0285f; --bright: #c83b74; --on: #fff; --rain: #5a55b8; --good: #2f7d4f; --bad: #b3261e; --on-bad: #fff; --glass: #fff8fadb; --rail-ground: #fff8faed; --veil: #0000001f; --shade: #6a203f40; }
-[data-theme=washi], [data-theme=sakura] { color-scheme: light; --glow: #fffc; }
+[data-theme=winter] { --ink: #dfe9f0; --panel: #f8fbfd; --raised: #eaf1f6; --hover: #d7e4ec; --line: #c8d7e1; --field: #7f98a8; --paper: #14212b; --muted: #4a5f6d; --dim: #8296a3; --vote: #627887;
+  --gold: #1f6489; --bright: #2a7aa6; --on: #fff; --rain: #4a52b0; --good: #2f7d4f; --bad: #b3261e; --on-bad: #fff; --glass: #f8fbfddb; --rail-ground: #f8fbfded; --veil: #0000001f; --shade: #20405040; }
+[data-theme=washi], [data-theme=sakura], [data-theme=winter] { color-scheme: light; --glow: #fffc; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { height: 100%; }
 body { margin: 0; min-height: 100%; background: var(--ink) fixed right bottom / cover no-repeat; color: var(--paper);
   font: 16px/1.5 Grotesk, GroteskCyrillic, system-ui, sans-serif; }
-body[data-theme=storm] { background-image: url(wall/storm.svg); }
-body[data-theme=dawn] { background-image: url(wall/dawn.svg); }
-body[data-theme=forest] { background-image: url(wall/forest.svg); }
-body[data-theme=ink] { background-image: url(wall/ink.svg); }
-body[data-theme=umi] { background-image: url(wall/umi.svg); }
-body[data-theme=washi] { background-image: url(wall/washi.svg); }
-body[data-theme=sakura] { background-image: url(wall/sakura.svg); }
+body[data-theme=storm] { background-image: url(wall/storm.svg); } /* desk.js puts the chosen one here */
 h1, h2, h3, p, ul, dl, dd, figure { margin: 0; padding: 0; }
 h1, h2, h3 { line-height: 1.2; }
 a { color: inherit; text-decoration: none; }

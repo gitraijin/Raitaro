@@ -292,7 +292,9 @@ function ask(title, note, ok, input, danger) {
 
 // --- the app store ---------------------------------------------------------------
 const SHELVES = [['pay', ['btcpay', 'nwc']], ['wallet', ['mempool', 'fulcrum', 'blindbit']], ['node', ['thunderhub', 'lndg', 'public-pool', 'monitoring', 'uptime-kuma', 'tailscale', 'backup-server']],
-  ['home', ['immich', 'nextcloud', 'files', 'shares', 'jellyfin', 'pihole', 'home-assistant', 'vaultwarden']], ['ai', ['ollama', 'opencode', 'hermes']]]
+  ['home', ['immich', 'nextcloud', 'files', 'shares', 'syncthing', 'paperless', 'stirling-pdf', 'vaultwarden', 'home-assistant', 'pihole', 'actual', 'mealie', 'memos', 'trilium', 'karakeep', 'freshrss']],
+  ['media', ['artcraft', 'jellyfin', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube']],
+  ['tools', ['n8n', 'searxng', 'forgejo', 'ntfy', 'changedetection', 'it-tools']], ['ai', ['ollama', 'opencode', 'hermes', 'openclaw']]]
 const tagline = a => I18N.en['app.' + a.id] ? t('app.' + a.id) : a.description
 
 async function appAction(a, action, more) {
@@ -348,7 +350,7 @@ function storeWindow() {
           h('p', {}, a.blocked && !a.installed ? t('app.blocked.' + a.blocked) : tagline(a))),
         appButton(a)))))
   }), storesGroup(), group(t('own.title'), h('p', {}, t('own.text')),
-    copyRow(t('own.add'), `tar c my-app | ssh raitaro@${location.hostname} raitaro app add -`))]
+    copyRow(t('own.add'), `tar c my-app | ssh raitaro@${location.hostname} sudo raitaro app add -`))]
 }
 
 // --- where an app runs, in a cluster -----------------------------------------------
@@ -460,7 +462,7 @@ function deviceGroup(a) {
     h('p', { className: 'note' }, t('dev.note')))
 }
 // gateGroup: whether raitarod asks who is there before it lets anybody to the app.
-const PHONES = ['immich', 'nextcloud', 'jellyfin', 'home-assistant'] // their own apps know no such door
+const PHONES = ['immich', 'nextcloud', 'jellyfin', 'home-assistant', 'audiobookshelf', 'navidrome', 'ntfy', 'mealie', 'paperless'] // their own apps know no such door
 function gateGroup(a) {
   if (!a.can_gate && !a.gate) return null
   const box = (value, on) => h('label', { className: 'place' }, h('input', { type: 'radio', name: 'gate', value, checked: on,
@@ -498,7 +500,7 @@ function loginGroup(a) {
 }
 
 // What to know before and after installing one of these.
-const NOTES = [[['immich', 'jellyfin'], 'note.first'], [['pihole'], 'note.dns'], [['files', 'immich', 'jellyfin'], 'note.files'], [['ollama'], 'note.ollama']]
+const NOTES = [[['immich', 'jellyfin', 'audiobookshelf', 'navidrome', 'actual', 'n8n', 'memos', 'karakeep', 'romm', 'forgejo', 'trilium'], 'note.first'], [['pihole'], 'note.dns'], [['files', 'immich', 'jellyfin', 'artcraft', 'paperless', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube', 'syncthing'], 'note.files'], [['ollama'], 'note.ollama']]
 
 function appWindow(a) {
   // An app that asks for something has its button below the questions.
@@ -594,12 +596,18 @@ async function setVip() {
 // --- settings ---------------------------------------------------
 
 // A theme is the picture behind everything and the colours that go with it.
-const THEMES = ['storm', 'dawn', 'forest', 'umi', 'ink', 'washi', 'sakura']
+// Eight pictures have colours of their own, the others borrow them.
+const WALLS = { storm: 'storm', torii: 'dawn', neon: 'storm', aurora: 'forest', koi: 'umi', galaxy: 'ink', lanterns: 'dawn', bamboo: 'forest', momiji: 'dawn',
+  dawn: 'dawn', forest: 'forest', umi: 'umi', seigaiha: 'umi', ink: 'ink', washi: 'washi', dunes: 'washi', sakura: 'sakura', winter: 'winter' }
 function theme() {
   const w = localStorage.getItem('raitaro-wall')
-  return THEMES.includes(w) ? w : 'storm'
+  return Object.hasOwn(WALLS, w) ? w : 'storm'
 }
-document.body.dataset.theme = theme()
+function dress() {
+  localStorage.setItem('raitaro-colours', document.body.dataset.theme = WALLS[theme()]) // for the terminal
+  document.body.style.backgroundImage = `url(wall/${theme()}.svg)`
+}
+dress()
 const SIZES = { small: '14.5px', normal: '16px', large: '18px', huge: '21px' }
 function look() { // the size of the text and the contrast, of this browser only
   const size = localStorage.getItem('raitaro-size'), strong = localStorage.getItem('raitaro-contrast') === 'strong'
@@ -613,12 +621,12 @@ function settingsWindow() {
   const pick = h('select', { 'aria-label': t('set.lang'), onchange: e => setLang(e.target.value) },
     Object.entries(LANG_NAMES).map(([v, n]) => h('option', { value: v, selected: v === lang }, n)))
   return [
-    group(t('set.look'), h('div', { className: 'walls', role: 'group', 'aria-label': t('set.theme') }, THEMES.map(w =>
+    group(t('set.look'), h('div', { className: 'walls', role: 'group', 'aria-label': t('set.theme') }, Object.keys(WALLS).map(w =>
       h('button', { type: 'button', 'aria-pressed': String(w === theme()), onclick: () => {
         localStorage.setItem('raitaro-wall', w)
-        document.body.dataset.theme = w
+        dress()
         renderDesk()
-      } }, h('img', { src: `wall/${w}.svg`, alt: '' }), t('set.theme.' + w)))),
+      } }, h('img', { src: `wall/${w}.svg`, alt: '', loading: 'lazy' }), t('set.theme.' + w)))),
     h('label', { className: 'line' }, t('set.lang'), pick),
     h('label', { className: 'line' }, t('set.size'), h('select', { onchange: e => { localStorage.setItem('raitaro-size', e.target.value); look(); renderDesk() } },
       Object.keys(SIZES).map(k => h('option', { value: k, selected: k === look()[0] }, t('set.size.' + k))))),
@@ -629,7 +637,7 @@ function settingsWindow() {
       s.bitcoin && [t('set.choices'), [s.bitcoin, s.lightning, s.electrum].join(', ')],
       [t('set.uptime'), t('set.days', { d: Math.floor(S.uptime / 86400), h: Math.floor(S.uptime / 3600) % 24 })],
       S.disk_total && [t('disk'), `${t('disk.free', { n: bytes(S.disk_free) })} ${t('disk.of', { n: bytes(S.disk_total) })}`],
-      [t('set.addresses'), S.addresses.map(a => h('div', {}, h('code', {}, a)))],
+      [t('set.addresses'), [...S.addresses.map(a => h('div', {}, h('code', {}, a))), S.tailnet_name && h('div', {}, h('a', { href: 'https://' + S.tailnet_name }, S.tailnet_name))].filter(Boolean)],
       [t('set.fingerprint'), h('code', {}, S.fingerprint)],
     ])),
     group(t('upd.title'), h('p', {}, updateReady() ? t('upd.there', { v: UPD.latest }) : t('upd.link.text')), h('a', { className: updateReady() ? 'button' : 'button quiet', href: '#/update' }, t('app.open'))),

@@ -1,0 +1,10 @@
+id: changedetection
+name: Changedetection
+version: 0.71.3
+author: changedetection.io
+description: Watches web pages and tells you when something changes, like a price, a date, a word. It has no password at first. Set one in its settings or put Kinko Gate in front.
+needs: [internet]
+cluster: follow
+open: http://{host}:5000/
+ports:
+  - { port: 5000, name: web, access: [lan, tailnet], to: "web:5000" }

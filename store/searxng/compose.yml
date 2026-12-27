@@ -1,0 +1,24 @@
+services:
+  web:
+    image: ghcr.io/searxng/searxng:2026.12.12-24d2ed53d@sha256:2c7656ab9a5f6d50783c9345174d126c070de859ac784045b603b90db7effcd0
+    environment:
+      SEARXNG_SECRET: ${RAITARO_SECRET}
+    volumes:
+      - ./config:/etc/searxng
+      - ./cache:/var/cache/searxng
+    # SearXNG does not look for a proxy by itself.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        [ -s /etc/searxng/settings.yml ] || cat > /etc/searxng/settings.yml <<EOF
+        use_default_settings: true
+        server:
+          limiter: false
+          image_proxy: true
+        search:
+          formats: [html, json]
+        outgoing:
+          proxies:
+            all://: [$$HTTP_PROXY]
+        EOF
+        exec /usr/local/searxng/entrypoint.sh

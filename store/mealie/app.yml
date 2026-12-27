@@ -1,0 +1,10 @@
+id: mealie
+name: Mealie
+version: 3.33.0
+author: Mealie
+description: Recipes, meal plans and shopping lists for the family. It takes a recipe from the address of a web page. Sign in the first time as changeme@example.com with the password MyPassword and change both at once.
+needs: [internet]
+cluster: follow
+open: http://{host}:9925/
+ports:
+  - { port: 9925, name: web, access: [lan, tailnet], to: "web:9000" }

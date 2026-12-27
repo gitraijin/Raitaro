@@ -1,0 +1,10 @@
+id: romm
+name: RomM
+version: 5.5.2
+author: RomM
+description: Your collection of old games, with covers, and many of them play in the browser. Put the games into roms/PLATFORM in the shared files, like roms/snes. The first one to open it makes the account of the administrator.
+needs: [internet, files]
+cluster: follow
+open: http://{host}:8088/
+ports:
+  - { port: 8088, name: web, access: [lan, tailnet], to: "web:8080" }

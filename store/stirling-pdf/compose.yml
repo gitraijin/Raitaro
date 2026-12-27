@@ -1,0 +1,11 @@
+services:
+  web:
+    image: docker.io/stirlingtools/stirling-pdf:3.6.1@sha256:50d14668b3354152f5f8ed50be3daef98225cf6266a9531c131f15f580281055
+    mem_limit: 3g
+    stop_grace_period: 1m
+    environment:
+      DISABLE_ADDITIONAL_FEATURES: "true"
+      SECURITY_ENABLELOGIN: "false"
+      SYSTEM_ENABLEANALYTICS: "false"
+    volumes:
+      - ./configs:/configs

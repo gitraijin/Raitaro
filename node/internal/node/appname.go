@@ -14,7 +14,6 @@ import (
 	"errors"
 	"net"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
@@ -134,7 +133,7 @@ func loginLink(ctx context.Context) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
-	out, _ := exec.CommandContext(ctx, "docker", "exec", "raitaro-tailscale-tailscale-1", "tailscale", "--socket=/tmp/tailscaled.sock", "status", "--json").Output()
+	out, _ := tailscaleCLI(ctx, "status", "--json")
 	var s struct{ BackendState, AuthURL string }
 	if json.Unmarshal(out, &s) != nil || s.BackendState != "NeedsLogin" || !strings.HasPrefix(s.AuthURL, "https://") {
 		return ""

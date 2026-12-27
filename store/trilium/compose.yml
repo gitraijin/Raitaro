@@ -1,0 +1,9 @@
+services:
+  web:
+    image: docker.io/triliumnext/trilium:v0.108.1@sha256:a023f1a6ffec527b0c4bff509f2f9a910aabeed7ec9be7858067646b99487bce
+    environment:
+      TRILIUM_DATA_DIR: /home/node/trilium-data
+      USER_UID: "1000"
+      USER_GID: "1000"
+    volumes:
+      - ./data:/home/node/trilium-data

@@ -1,0 +1,23 @@
+services:
+  web:
+    image: docker.io/binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
+    user: "1000:1000"
+    environment:
+      NTFY_BASE_URL: ${RAITARO_URL}
+      NTFY_UPSTREAM_BASE_URL: https://ntfy.sh
+      NTFY_LISTEN_HTTP: ":8080"
+      NTFY_BEHIND_PROXY: "true"
+      NTFY_CACHE_FILE: /data/cache.db
+      NTFY_ATTACHMENT_CACHE_DIR: /data/files
+      NTFY_AUTH_FILE: /data/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_ENABLE_LOGIN: "true"
+      NTFY_PASSWORD: ${RAITARO_SECRET}
+    volumes:
+      - ./data:/data
+    entrypoint: [sh, -c]
+    command:
+      - |
+        [ -s /data/user.db ] || { touch /data/user.db && ntfy user add --role=admin admin; }
+        unset NTFY_PASSWORD
+        exec ntfy serve

@@ -1,0 +1,10 @@
+id: memos
+name: Memos
+version: 26.11.3
+author: Memos
+description: Quick notes in a stream like a social network, only for you. The first one to open it makes the account of the administrator.
+needs: []
+cluster: follow
+open: http://{host}:5230/
+ports:
+  - { port: 5230, name: web, access: [lan, tailnet], to: "web:5230" }

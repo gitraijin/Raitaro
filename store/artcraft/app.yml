@@ -1,0 +1,11 @@
+id: artcraft
+name: ArtCraft
+version: 0.24.6-ls28
+author: ArtCraft
+description: Free editors for photos, drawings, video, PDFs and 3D textures, on a desktop in the browser. The shared files are in /projects. The programs are young and still have rough edges. Wants 4 GB of memory.
+needs: [internet, files, gpu]
+cluster: follow
+login: artcraft
+open: https://{host}:3006/
+ports:
+  - { port: 3006, name: web, access: [lan, tailnet], to: "desktop:3000", https: true }

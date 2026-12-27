@@ -1,0 +1,10 @@
+id: actual
+name: Actual Budget
+version: 26.12.0
+author: Actual Budget
+description: Your money at a glance, with accounts, budgets and reports, without a bank or a cloud looking on. The first one to open it sets the password.
+needs: [internet]
+cluster: follow
+open: https://{host}:5006/
+ports:
+  - { port: 5006, name: web, access: [lan, tailnet], to: "web:5006", https: true }

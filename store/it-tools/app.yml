@@ -1,0 +1,10 @@
+id: it-tools
+name: IT Tools
+version: 2024.10.22-7ca5933
+author: Corentin Thomasset
+description: A box of small tools for people who work with computers, to convert, encode, make passwords and QR codes, calculate networks. Everything happens in the browser.
+needs: []
+cluster: follow
+open: http://{host}:8090/
+ports:
+  - { port: 8090, name: web, access: [lan, tailnet], to: "web:80" }

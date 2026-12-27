@@ -1,0 +1,10 @@
+id: audiobookshelf
+name: Audiobookshelf
+version: 2.39.0
+author: Audiobookshelf
+description: Audiobooks and podcasts with apps for the phone that remember where you stopped. Choose the folder under /media, it holds the shared files. The first one to open it makes the account of the administrator.
+needs: [internet, files]
+cluster: follow
+open: http://{host}:13378/
+ports:
+  - { port: 13378, name: web, access: [lan, tailnet], to: "web:13378" }

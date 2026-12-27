@@ -1,0 +1,14 @@
+services:
+  web:
+    image: docker.io/n8nio/n8n:2.50.9@sha256:04712e5f2308a6c102ac7ae8eaa733eafae2ef4270fc2333593da615ec4cc573
+    user: "1000:1000"
+    mem_limit: 2g
+    stop_grace_period: 1m
+    environment:
+      N8N_PROXY_HOPS: "1"
+      N8N_EDITOR_BASE_URL: ${RAITARO_URL}/
+      WEBHOOK_URL: ${RAITARO_URL}/
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    volumes:
+      - ./data:/home/node/.n8n

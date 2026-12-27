@@ -510,7 +510,10 @@ func (s *Server) Run(ctx context.Context, gid int, ready func()) error {
 	}
 	tlsCfg := &tls.Config{
 		// The members share one certificate: a pulled one is picked up here.
-		GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+		GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			if c := node.TailnetCert(hello); c != nil {
+				return c, nil
+			}
 			s.certMu.Lock()
 			defer s.certMu.Unlock()
 			return &s.cert, nil

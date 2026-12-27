@@ -1,0 +1,34 @@
+services:
+  web:
+    image: ghcr.io/paperless-ngx/paperless-ngx:3.6.0@sha256:1b19c2776eac9188d3ce2dde9795ef97260c190ba8ad5abf77a3f8a74e2125d0
+    mem_limit: 3g
+    stop_grace_period: 1m
+    environment:
+      USERMAP_UID: "1000"
+      USERMAP_GID: "1000"
+      PAPERLESS_REDIS: redis://broker:6379
+      PAPERLESS_SECRET_KEY: ${RAITARO_SECRET}
+      PAPERLESS_ADMIN_USER: admin
+      PAPERLESS_ADMIN_PASSWORD: ${RAITARO_SECRET}
+      PAPERLESS_CONSUMPTION_DIR: /files/Scans
+      PAPERLESS_OCR_LANGUAGE: eng+deu+fra+spa+ita
+      PAPERLESS_TIKA_ENABLED: "1"
+      PAPERLESS_TIKA_ENDPOINT: http://tika:9998
+      PAPERLESS_TIKA_GOTENBERG_ENDPOINT: http://gotenberg:3000
+    volumes:
+      - ./data:/usr/src/paperless/data
+      - ./media:/usr/src/paperless/media
+      - files:/files
+    entrypoint: [sh, -c]
+    command:
+      - |
+        mkdir -p /files/Scans && chown 1000:1000 /files/Scans
+        exec /init
+    depends_on: [broker, gotenberg, tika]
+  broker:
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+  gotenberg:
+    image: docker.io/gotenberg/gotenberg:8.40.0@sha256:53073e798c8ef39ea2187e44cb67bab77894ea2509100b94c4fe3b461f7b2996
+    command: [gotenberg, --chromium-disable-javascript=true, "--chromium-allow-list=^file:///tmp/.*"]
+  tika:
+    image: docker.io/apache/tika:3.4.0.0@sha256:9f3e5bb9da4229a971a4839416b3204499f20668ee834fa741a6a7504bbea7bf

@@ -1,0 +1,9 @@
+services:
+  web:
+    image: ghcr.io/mealie-recipes/mealie:v3.33.0@sha256:43e341f29ce3929e90ba3492e6f72046793bb18833d81138b0b0149903882392
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      ALLOW_SIGNUP: "false"
+    volumes:
+      - ./data:/app/data

@@ -1,0 +1,19 @@
+services:
+  web:
+    image: docker.io/freshrss/freshrss:1.31.0@sha256:31b0acfcb8e11600aa6ce697ff8d9d7ea620c85d766e5e764f487b433d20d066
+    environment:
+      CRON_MIN: "4,34"
+      TRUSTED_PROXY: "0"
+      FRESHRSS_INSTALL: |-
+        --api-enabled
+        --base-url http://localhost
+        --default-user admin
+        --language en
+      FRESHRSS_USER: |-
+        --api-password ${RAITARO_SECRET}
+        --language en
+        --password ${RAITARO_SECRET}
+        --user admin
+    volumes:
+      - ./data:/var/www/FreshRSS/data
+      - ./extensions:/var/www/FreshRSS/extensions

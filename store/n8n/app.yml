@@ -1,0 +1,11 @@
+id: n8n
+name: n8n
+version: 2.50.9
+author: n8n
+description: Connects services and programs to workflows that run by themselves, drawn in the browser, with AI if you like. The first one to open it makes the account of the owner.
+needs: [internet]
+cluster: follow
+open: https://{host}:5678/
+gate_free: [/webhook/, /webhook-test/, /form/]
+ports:
+  - { port: 5678, name: web, access: [lan, tailnet], to: "web:5678", https: true }

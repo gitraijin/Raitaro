@@ -1,0 +1,10 @@
+id: navidrome
+name: Navidrome
+version: 0.65.0
+author: Navidrome
+description: Your music as a streaming service, for the browser and for the many apps that speak Subsonic. It finds the music in the shared files by itself. The first one to open it makes the account of the administrator.
+needs: [internet, files]
+cluster: follow
+open: http://{host}:4533/
+ports:
+  - { port: 4533, name: web, access: [lan, tailnet], to: "web:4533" }

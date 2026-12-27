@@ -1,0 +1,10 @@
+id: trilium
+name: Trilium Notes
+version: 0.108.1
+author: TriliumNext
+description: A tree of notes that grows with you, for a personal knowledge base, with links, drawings and code. The first one to open it sets the password.
+needs: []
+cluster: follow
+open: http://{host}:8089/
+ports:
+  - { port: 8089, name: web, access: [lan, tailnet], to: "web:8080" }

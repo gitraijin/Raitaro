@@ -17,12 +17,19 @@ small amounts. **A cluster runs on signet only**, joining one on mainnet is refu
 - **Cluster.** An active machine, a standby with a live copy and a witness. Never two lnd at once: when
   it is unclear who may run it, nobody does.
 - **Apps**: BTCPay Server, ThunderHub, LNDg, Fulcrum, Mempool, Nextcloud, Immich, Jellyfin, Home
-  Assistant, Vaultwarden and more; in a cluster they move along, or stay on the machine you choose.
+  Assistant, Vaultwarden, ArtCraft, Paperless and more, over 40 in all; in a cluster they move along, or stay on the machine you choose.
 - **Sign in with the phone**: password, authenticator app, or a Nostr signer such as
   [Kinko](https://github.com/gitraijin/Kinko). [Kinko Gate](https://github.com/gitraijin/Kinko-Gate) for
   the terminal, and a gate in front of apps.
 - Storage with RAID, backups, messages when something is wrong, graphics cards for apps.
 - **Command line** for everything: `raitaro help`.
+
+The guide is on [raijinhub.com/docs](https://raijinhub.com/docs/).
+
+## Your app in the store
+
+An app is a folder with three small text files, and it gets into the store with a pull request:
+[CONTRIBUTING.md](CONTRIBUTING.md) says how.
 
 ## Get it
 

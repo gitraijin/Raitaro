@@ -1,0 +1,15 @@
+services:
+  web:
+    image: codeberg.org/forgejo/forgejo:17.0.3-rootless@sha256:e35dcbe7539384afe5e90c42bb2a59c03763cfd971c0e4c46691638fc9415bcd
+    user: "1000:1000"
+    environment:
+      FORGEJO__security__INSTALL_LOCK: "true"
+      FORGEJO__database__DB_TYPE: sqlite3
+      FORGEJO__server__ROOT_URL: ${RAITARO_URL}/
+      FORGEJO__server__START_SSH_SERVER: "true"
+      FORGEJO__server__SSH_LISTEN_PORT: "2222"
+      FORGEJO__server__SSH_PORT: "2223"
+      FORGEJO__proxy__PROXY_ENABLED: "true"
+    volumes:
+      - ./data:/var/lib/gitea
+      - ./config:/etc/gitea

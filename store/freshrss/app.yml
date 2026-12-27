@@ -1,0 +1,12 @@
+id: freshrss
+name: FreshRSS
+version: 1.31.0
+author: FreshRSS
+description: Reads the news of your websites in one place, without an algorithm. Many phone apps work with it.
+needs: [internet]
+cluster: follow
+login: admin
+open: http://{host}:8087/
+gate_free: [/api/]
+ports:
+  - { port: 8087, name: web, access: [lan, tailnet], to: "web:80" }

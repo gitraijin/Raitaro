@@ -1,0 +1,11 @@
+id: openclaw
+name: OpenClaw
+version: 2026.12.10
+author: OpenClaw
+description: An assistant that does things by itself and that you reach through messengers. It works in a box of its own and sees nothing of the node. It needs a language model, from a provider or one of your own in the home network. The password is the gateway token.
+needs: [internet]
+cluster: follow
+login: token
+open: https://{host}:18789/
+ports:
+  - { port: 18789, name: web, access: [lan, tailnet], to: "gateway:18789", https: true }

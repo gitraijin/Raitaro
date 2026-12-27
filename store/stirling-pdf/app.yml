@@ -1,0 +1,10 @@
+id: stirling-pdf
+name: Stirling PDF
+version: 3.6.1
+author: Stirling Tools
+description: Everything for PDFs in the browser. Join, split, convert, sign, read text from scans. The files stay on this machine. It has no accounts of its own, so put Kinko Gate in front if not everybody at home may use it.
+needs: []
+cluster: follow
+open: http://{host}:8084/
+ports:
+  - { port: 8084, name: web, access: [lan, tailnet], to: "web:8080" }
