@@ -218,11 +218,33 @@ public domain, updated with the image), so nobody outside learns whom the node
 talks to.
 
 lnd runs on the active machine; any other one forwards the action there. What
-spends (`pay`, `send`, `open`, `close`) needs a fresh confirmation like the
+spends (`pay`, `send`, `open`, `close`, `fund`, `funded`) needs a fresh confirmation like the
 terminal, shows the amount and the fee first, and goes on when the page is
 closed. "It failed" and "there was no answer" are different messages: after the
 second one the money may have moved. The way through the network may cost 1 %,
 at least 10 sat. The log names the action, never the amount or the receiver.
+
+**A channel paid for by a hardware wallet** (`node/funding.go`). A Lightning node has
+to sign by itself at any hour, so its own keys stay on the machine; but the money
+of a channel need not pass through its wallet. `fund` opens the channel with lnd's
+PSBT funding and returns the address and the exact amount; `funded` takes the
+signed PSBT, and lnd sends the payment only after the peer has signed the way
+back. Sent before that, it would be stuck: a PSBT without signatures, with another
+amount or for another channel is refused, and a finished transaction is not taken
+at all. One channel can wait at a time, for nine and a half minutes, in memory:
+after a restart of `raitarod` one starts again. Coins must be SegWit.
+The node still needs lnd's reserve in its own wallet, 10000 sat for each channel
+and 100000 at most, to raise the fee of a forced closing; that is looked at first.
+PSBTs of version 2 (BIP 370) are turned into version 0 for lnd.
+
+**A limit for what lies on-chain** (`node/purse.go`): off until its owner sets an
+amount in the Lightning window. Above it the window, the bell and the messages say
+so. The message names no amount, and nothing is ever sent by itself.
+
+A channel can carry **an address it pays out to** (`close_address`, upfront
+shutdown), set once when it is opened, if the peer supports it; otherwise an
+address can be named when it is closed. A forced closing ignores both and pays
+to the wallet of the node first.
 
 ## High availability
 

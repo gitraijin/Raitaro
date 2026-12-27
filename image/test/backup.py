@@ -115,6 +115,17 @@ try:
     check("an app that takes the backup in is left out of it", "shares" not in state(target("smb"))["sets"] and "_files" not in state(target("smb"))["sets"]
           and "backup-server" not in state(target("rest"))["sets"] and "shares" in state(target("rest"))["sets"])
 
+    # The channel backup goes out by itself, and again as soon as it changes.
+    channels = "/data/lnd/data/chain/bitcoin/regtest"
+    vm.ssh(f"sudo sh -c 'mkdir -p {channels}; echo one > {channels}/channel.backup'")
+    wait("the channel backup", lambda: state(target("sftp")).get("channels_at"), 420)
+    first = state(target("sftp"))
+    check("the channel backup went out by itself", first["channels_at"] == first["channels_tried"], first)
+    check("the command line says when", "channel backup 20" in raitaro("backup") and "did not get through" not in raitaro("backup"))
+    vm.ssh(f"sudo sh -c 'echo two > {channels}/channel.backup'")
+    wait("the changed channel backup", lambda: state(target("sftp"))["channels_at"] > first["channels_at"], 420)
+    check("a changed one goes out again", True)
+
     # The disk is gone: it says so, and makes no new one.
     vm.stop()
     vm.extra_disks = []

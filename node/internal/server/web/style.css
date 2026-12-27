@@ -301,6 +301,9 @@ form.row input { flex: 1 1 14rem; max-width: 30rem; }
 .lead { font-size: 1.1rem; max-width: 40rem; }
 .headline { font-size: 1.35rem; }
 .lead.alarm { padding: .8rem 1.1rem; border-radius: 12px; background: color-mix(in srgb, var(--bad) 14%, transparent); box-shadow: inset 0 0 0 1px var(--bad); }
+.hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding: .8rem 1.1rem; border-radius: 12px; background: color-mix(in srgb, var(--gold) 12%, transparent); box-shadow: inset 0 0 0 1px var(--gold); }
+.hint p { margin: 0; }
+.lnform .alarm { padding: .7rem 1rem; border-radius: 12px; font-weight: 600; background: color-mix(in srgb, var(--bad) 14%, transparent); box-shadow: inset 0 0 0 1px var(--bad); }
 .note { max-width: 40rem; color: var(--muted); }
 .group { padding-top: 1.4rem; border-top: 1px solid var(--line); }
 .group > h2 { font-size: 1.1rem; margin-bottom: .8rem; }

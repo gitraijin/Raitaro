@@ -55,6 +55,14 @@ function addForm() {
   h('div', { className: 'row' }, h('button', { type: 'submit' }, t('bak.connect')), btn(t('cancel'), () => { adding = ''; draft = {}; renderDesk() }, 'quiet')))
 }
 
+// The channel backup goes out by itself at every change, by the active machine:
+// its last success, and whether a later try failed. No row without lnd.
+function channelsRow(states) {
+  const at = Math.max(0, ...states.map(s => s.channels_at || 0)), tried = Math.max(0, ...states.map(s => s.channels_tried || 0))
+  if (!tried) return []
+  return [[t('bak.set.channels'), tried > at ? lamp('bad', t('bak.channels.failed', { x: when(at) })) : lamp('ok', when(at))]]
+}
+
 function targetGroup(x) {
   const machines = BAK.machines.filter(m => x.kind !== 'disk' || !x.machine || x.machine === m.id)
   return group(`${t('bak.kind.' + x.kind)} · ${[x.title, x.path].filter(Boolean).join(' / ')}`,
@@ -62,7 +70,7 @@ function targetGroup(x) {
       const s = m.states?.[x.id]
       const look = m.offline ? ['off', t('cl.offline')] : !s?.tried ? ['wait', t('bak.soon')] : s.error ? ['bad', s.error] : ['ok', when(s.at)]
       return [BAK.machines.length > 1 ? m.name : t('bak.last'), lamp(...look)]
-    }).concat([[t('bak.checked'), when(Math.max(0, ...machines.map(m => m.states?.[x.id]?.verified || 0)))]])),
+    }).concat(channelsRow(machines.map(m => m.states?.[x.id]).filter(Boolean)), [[t('bak.checked'), when(Math.max(0, ...machines.map(m => m.states?.[x.id]?.verified || 0)))]])),
     h('div', { className: 'row' }, btn(t('bak.back'), async () => {
       history = { id: x.id, rounds: null }; renderDesk()
       try { history = { id: x.id, rounds: (await call('POST', '/backup/list', { target: { id: x.id } })).rounds || [] } } catch (e) { history = null; throw e } finally { renderDesk() }

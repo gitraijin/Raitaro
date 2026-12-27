@@ -703,6 +703,9 @@ func sharedFileData() map[string][]byte {
 	if data, err := os.ReadFile(notifyFile); err == nil {
 		out["notify"] = data
 	}
+	if data, err := os.ReadFile(purseFile); err == nil {
+		out["purse"] = data
+	}
 	if data, err := os.ReadFile(storesConf); err == nil {
 		out["stores"] = data
 	}
@@ -745,7 +748,7 @@ func writeSharedFiles(files map[string][]byte) error {
 			}
 			continue
 		}
-		if path, ok := map[string]string{"backup": backupFile, "notify": notifyFile, "stores": storesConf, "desk": deskFile, "release": releaseConf}[name]; ok {
+		if path, ok := map[string]string{"backup": backupFile, "notify": notifyFile, "purse": purseFile, "stores": storesConf, "desk": deskFile, "release": releaseConf}[name]; ok {
 			if _, err := WriteFile(path, data, 0o600, 0, 0); err != nil {
 				return err
 			}

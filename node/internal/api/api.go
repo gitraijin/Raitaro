@@ -150,7 +150,26 @@ type LightningView struct {
 	Pending     int64            `json:"pending"`  // in channels that open or close
 	Channels    []Channel        `json:"channels"`
 	History     []LightningEntry `json:"history"`
+	Funding     *Funding         `json:"funding,omitempty"`
+	Limit       PurseLimit       `json:"limit"`
 	Fees        Fees             `json:"fees"`
+}
+
+// PurseLimit: with more than this on-chain, the owner gets a hint.
+type PurseLimit struct {
+	On   bool  `json:"on"`
+	Sats int64 `json:"sats"`
+}
+
+// Funding is a channel that waits for a payment from another wallet.
+type Funding struct {
+	ID      string `json:"id"`
+	Peer    string `json:"peer"`
+	Alias   string `json:"alias"`
+	Address string `json:"address"`
+	Amount  int64  `json:"amount"`
+	PayTo   string `json:"pay_to,omitempty"`
+	Until   int64  `json:"until"`
 }
 
 type Channel struct {
@@ -166,7 +185,8 @@ type Channel struct {
 	Received  int64  `json:"received,omitempty"`
 	Active    bool   `json:"active"`
 	Private   bool   `json:"private,omitempty"`
-	Mine      bool   `json:"mine,omitempty"` // opened here
+	Mine      bool   `json:"mine,omitempty"`   // opened here
+	PayTo     string `json:"pay_to,omitempty"` // where the money goes when it is closed
 	Closing   string `json:"closing,omitempty"`
 	Blocks    int64  `json:"blocks,omitempty"` // until the money is free again
 }
@@ -193,6 +213,8 @@ type LightningRequest struct {
 	Point   string  `json:"point,omitempty"`
 	Force   bool    `json:"force,omitempty"`
 	QR      string  `json:"qr,omitempty"`
+	PSBT    string  `json:"psbt,omitempty"` // signed, not sent
+	On      bool    `json:"on,omitempty"`   // the limit
 }
 
 type Invoice struct {

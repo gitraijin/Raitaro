@@ -25,6 +25,11 @@ later, or only at a cost. They are shown again at the moment you choose.
   channel. After a total loss the way back is the seed plus the channel backup.
   That closes every channel and returns the money on-chain, as far as the other
   sides cooperate. Raitaro offers no other restore for this.
+- **A hardware wallet can pay for a channel and receive what is paid out, it cannot
+  run the node.** lnd has to sign at any time, so the keys of the channels are on
+  the node. What is in a channel is only as safe as the machine.
+- **A forced closing pays to the node first**, also when the channel has an
+  address it pays out to. From there it has to be sent on.
 - The Lightning database is Postgres from the start, also on a single machine.
   Core Lightning cannot move to Postgres later.
 

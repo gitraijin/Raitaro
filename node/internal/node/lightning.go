@@ -39,7 +39,7 @@ var (
 
 // LightningMoves: the actions that spend something.
 func LightningMoves(action string) bool {
-	return slices.Contains([]string{"pay", "send", "open", "close"}, action)
+	return slices.Contains([]string{"pay", "send", "open", "close", "fund", "funded"}, action)
 }
 
 func (n *Node) Lightning(ctx context.Context, action string, in api.LightningRequest) (any, error) {
@@ -80,7 +80,11 @@ func (n *Node) localLightning(ctx context.Context, action string, in api.Lightni
 	}
 	switch action {
 	case "view":
-		return l.view()
+		v, err := l.view()
+		if err == nil {
+			v.Funding, v.Limit = n.waitingFunding(), readPurse()
+		}
+		return v, err
 	case "address":
 		var out struct{ Address string }
 		return &out, l.call("GET", "/v1/newaddress?type=UNUSED_WITNESS_PUBKEY_HASH", nil, &out)
@@ -101,6 +105,14 @@ func (n *Node) localLightning(ctx context.Context, action string, in api.Lightni
 		return l.send(in)
 	case "open":
 		return l.open(in)
+	case "limit":
+		return struct{}{}, n.setPurse(ctx, in)
+	case "fund":
+		return n.fund(l, in)
+	case "funded":
+		return n.funded(l, in)
+	case "unfund":
+		return struct{}{}, n.dropFunding(l, in.Hash)
 	case "close":
 		return struct{}{}, l.close(in)
 	}
@@ -157,11 +169,12 @@ func (l lnd) view() (*api.LightningView, error) {
 			Alias                      string `json:"peer_alias"`
 			Point                      string `json:"channel_point"`
 			Capacity                   sats
-			Local                      sats `json:"local_balance"`
-			RemoteBalance              sats `json:"remote_balance"`
-			Unsettled                  sats `json:"unsettled_balance"`
-			Sent                       sats `json:"total_satoshis_sent"`
-			Received                   sats `json:"total_satoshis_received"`
+			Local                      sats   `json:"local_balance"`
+			RemoteBalance              sats   `json:"remote_balance"`
+			Unsettled                  sats   `json:"unsettled_balance"`
+			Sent                       sats   `json:"total_satoshis_sent"`
+			Received                   sats   `json:"total_satoshis_received"`
+			PayTo                      string `json:"close_address"`
 		}
 	}
 	if err := l.call("GET", "/v1/channels?peer_alias_lookup=true", nil, &open); err != nil {
@@ -175,7 +188,7 @@ func (l lnd) view() (*api.LightningView, error) {
 			out.Idle += int64(c.Local)
 		}
 		out.Channels = append(out.Channels, api.Channel{State: "open", Point: c.Point, Peer: c.Remote, Alias: aliasOf(c.Alias, c.Remote), Capacity: int64(c.Capacity), Local: int64(c.Local),
-			Remote: int64(c.RemoteBalance), Unsettled: int64(c.Unsettled), Sent: int64(c.Sent), Received: int64(c.Received), Active: c.Active, Private: c.Private, Mine: c.Initiator})
+			Remote: int64(c.RemoteBalance), Unsettled: int64(c.Unsettled), Sent: int64(c.Sent), Received: int64(c.Received), Active: c.Active, Private: c.Private, Mine: c.Initiator, PayTo: c.PayTo})
 	}
 	slices.SortStableFunc(out.Channels, func(a, b api.Channel) int { return cmp.Compare(b.Capacity, a.Capacity) })
 
@@ -408,22 +421,7 @@ func (l lnd) first(method, path string, in, out any) error {
 	if len(bytes.TrimSpace(line)) == 0 {
 		return cmp.Or(err, errUnsure)
 	}
-	var x struct {
-		Result  json.RawMessage
-		Error   *struct{ Message string }
-		Message string
-	}
-	if err := json.Unmarshal(line, &x); err != nil {
-		return err
-	}
-	if x.Error != nil || len(x.Result) == 0 {
-		text := x.Message
-		if x.Error != nil {
-			text = x.Error.Message
-		}
-		return fmt.Errorf("lnd: %s", cmpOr(text, res.Status))
-	}
-	return json.Unmarshal(x.Result, out)
+	return streamed(line, res.Status, out)
 }
 
 func feeRate(in api.LightningRequest) (string, error) {
@@ -466,10 +464,12 @@ func (l lnd) open(in api.LightningRequest) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	pubkey, host, _ := strings.Cut(strings.TrimSpace(in.Peer), "@")
-	pubkey = strings.ToLower(pubkey)
-	if !pubkeyForm.MatchString(pubkey) || host != "" && !peerHostForm.MatchString(host) {
-		return nil, errors.New("the peer must look like key@address:port")
+	pubkey, host, err := peerOf(in.Peer)
+	if err != nil {
+		return nil, err
+	}
+	if in.Address != "" && !addressForm.MatchString(in.Address) {
+		return nil, errors.New("that is not an address")
 	}
 	if !in.All && in.Amount < 20000 {
 		return nil, errors.New("a channel needs at least 20000 sat")
@@ -484,7 +484,19 @@ func (l lnd) open(in api.LightningRequest) (any, error) {
 	} else {
 		req["local_funding_amount"] = strconv.FormatInt(in.Amount, 10)
 	}
-	return struct{}{}, unsure(l.call("POST", "/v1/channels", req, nil))
+	if in.Address != "" { // where the money goes when it is closed
+		req["close_address"] = in.Address
+	}
+	return struct{}{}, noPayout(unsure(l.call("POST", "/v1/channels", req, nil)))
+}
+
+func peerOf(text string) (pubkey, host string, err error) {
+	pubkey, host, _ = strings.Cut(strings.TrimSpace(text), "@")
+	pubkey = strings.ToLower(pubkey)
+	if !pubkeyForm.MatchString(pubkey) || host != "" && !peerHostForm.MatchString(host) {
+		return "", "", errors.New("the peer must look like key@address:port")
+	}
+	return pubkey, host, nil
 }
 
 func (l lnd) connect(pubkey, host string) error {
@@ -535,6 +547,12 @@ func (l lnd) close(in api.LightningRequest) error {
 			return err
 		}
 		q.Set("sat_per_vbyte", fee)
+		if in.Address != "" {
+			if !addressForm.MatchString(in.Address) {
+				return errors.New("that is not an address")
+			}
+			q.Set("delivery_address", in.Address)
+		}
 	}
 	var x json.RawMessage
 	return unsure(l.first("DELETE", "/v1/channels/"+m[1]+"/"+m[2]+"?"+q.Encode(), nil, &x))

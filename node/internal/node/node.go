@@ -62,7 +62,11 @@ type Node struct {
 	diskProblems []string
 	problems     []string
 	seed         *pendingSeed
-	cluster      *Cluster
+
+	fundMu  sync.Mutex // guards funding
+	funding *funding   // a channel that waits for a payment from elsewhere
+
+	cluster *Cluster
 
 	fingerprint string       // of the certificate that is served; see SetFingerprint
 	confirmed   atomic.Int64 // when this machine was last confirmed as active, see lease.go

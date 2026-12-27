@@ -140,7 +140,7 @@ func (s *Server) routes(local bool) http.Handler {
 	})
 	private("GET /api/v1/chain", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.node.Chain(r.Context()) })
 	private("POST /api/v1/lightning/{action}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		in, err := read[api.LightningRequest](r)
+		in, err := readUpTo[api.LightningRequest](r, 2<<20) // a PSBT may bring whole transactions along
 		if err != nil {
 			return nil, err
 		}
@@ -472,8 +472,10 @@ func headers(h http.Handler) http.Handler {
 	})
 }
 
-func read[T any](r *http.Request) (v T, err error) {
-	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, 64<<10)).Decode(&v); err != nil {
+func read[T any](r *http.Request) (v T, err error) { return readUpTo[T](r, 64<<10) }
+
+func readUpTo[T any](r *http.Request, most int64) (v T, err error) {
+	if err := json.NewDecoder(http.MaxBytesReader(nil, r.Body, most)).Decode(&v); err != nil {
 		return v, errors.New("the request is not valid")
 	}
 	return v, nil

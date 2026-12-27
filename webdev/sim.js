@@ -182,7 +182,7 @@
   function lnView() {
     const on = ln.channels.filter(c => c.active), sum = (l, k) => l.reduce((n, c) => n + c[k], 0)
     return { alias: 'Raitaro', pubkey: key('e'), uris: [key('e') + '@exampleexampleexample.onion:9735'], synced: true, chain: ln.chain, unconfirmed: 0, reserved: 40000, local: sum(on, 'local'), remote: sum(on, 'remote'), idle: sum(ln.channels.filter(c => c.state === 'open' && !c.active), 'local'),
-      pending: sum(ln.channels.filter(c => c.state !== 'open'), 'local'), channels: ln.channels, history: ln.history, fees: { fast: 6.2, hour: 3.4, day: 1.1 } }
+      pending: sum(ln.channels.filter(c => c.state !== 'open'), 'local'), channels: ln.channels, history: ln.history, funding: ln.funding || undefined, limit: ln.limit || { on: false, sats: 0 }, fees: { fast: 6.2, hour: 3.4, day: 1.1 } }
   }
   const moved = e => { ln.history = [{ id: String(Math.random()), at: Math.floor(Date.now() / 1000), ...e }, ...ln.history]; return {} }
   const QR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29"><path fill="#fff" d="M0 0h29v29H0z"/>' + Array.from({ length: 841 }, (_, i) => (i * 7919 % 13) < 6 ? `<path d="M${i % 29} ${Math.floor(i / 29)}h1v1h-1z"/>` : '').join('') + '</svg>')
@@ -195,6 +195,10 @@
     'POST /lightning/pay': async b => { await new Promise(r => setTimeout(r, 1200)); moved({ kind: 'pay', amount: -b.amount, fee: 1 }); ln.channels[0].local -= b.amount; return { fee: 1 } },
     'POST /lightning/send': b => { moved({ kind: 'chain', amount: -(b.amount || ln.chain), fee: 141, waiting: true }); ln.chain -= b.amount || ln.chain; return {} },
     'POST /lightning/open': b => { ln.channels.unshift({ state: 'opening', alias: b.peer.slice(0, 12), capacity: b.amount, local: b.amount, remote: 0, peer: b.peer, point: 'f:0' }); ln.chain -= b.amount; return {} },
+    'POST /lightning/limit': b => { ln.limit = { on: !!b.on, sats: b.amount }; return {} },
+    'POST /lightning/fund': b => { ln.funding = { id: 'f1'.repeat(32), peer: b.peer.split('@')[0], alias: 'ACINQ', address: 'tb1qexample0channel0example0channel0example0channel0example0ch', amount: b.amount, pay_to: b.address, until: Math.floor(Date.now() / 1000) + 570 }; return ln.funding },
+    'POST /lightning/unfund': () => { ln.funding = null; return {} },
+    'POST /lightning/funded': b => { const f = ln.funding; if (!/^cHNidP/.test(b.psbt)) throw new Error('that is not a PSBT'); ln.funding = null; ln.channels.unshift({ state: 'opening', alias: f.alias, capacity: f.amount, local: f.amount, remote: 0, peer: f.peer, point: 'e:0' }); return { txid: 'ab'.repeat(32) } },
     'POST /lightning/close': b => { const c = ln.channels.find(c => c.point === b.point); c.state = b.force ? 'forced' : 'closing'; c.active = false; if (b.force) c.blocks = 432; return {} },
     'GET /desk': () => desk, 'POST /desk': b => { desk = b; return {} },
     'GET /notices': () => notices,
@@ -211,7 +215,7 @@
     'GET /notify': () => ({ npub: '', url: '', ...told }), 'POST /notify': b => { told = b; return {} }, 'POST /notify/test': () => ({}),
     'GET /backup': () => ({ ready: bakTargets.length > 0, no_files: false, skip: bakSkip, targets: bakTargets, machines: (members ? members.filter(m => m.role !== 'witness') : [{ name: setup.name, self: true }]).map((m, i) => ({ id: m.id || '', name: m.name, self: m.self, offline: m.online === false, sets: i ? [] : ['node', '_files', 'btcpay', 'immich', 'nwc', 'vaultwarden'],
       job: !i && bakJob > 0 && bakJob-- ? { phase: 'backup', set: 'immich', progress: 1 - bakJob / 6 } : undefined,
-      states: Object.fromEntries(bakTargets.map(x => [x.id, { at: Date.now() / 1000 - 3e4, tried: Date.now() / 1000 - 3e4, verified: Date.now() / 1000 - 3e5 }])) })) }),
+      states: Object.fromEntries(bakTargets.map(x => [x.id, { at: Date.now() / 1000 - 3e4, tried: Date.now() / 1000 - 3e4, verified: Date.now() / 1000 - 3e5, ...!i && { channels_at: Date.now() / 1000 - 9e3, channels_tried: Date.now() / 1000 - (x.kind === 'smb' ? 60 : 9e3) } }])) })) }),
     'POST /backup/ssh': () => ({ public_key: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleExampleExampleExampleExampleExample raitaro-backup' }),
     'POST /backup/add': b => { const key = !bakTargets.length; bakTargets.push({ ...b.target, id: 't' + bakTargets.length, secret: '', title: b.target.address || 'Seagate Expansion' }); bakJob = 6; return { key: key ? '9b1e-44c0-7a2f-d380-15ce-6b97-02fa-c8d1' : '' } },
     'POST /backup/remove': b => { bakTargets = bakTargets.filter(x => x.id !== b.target.id); return {} },

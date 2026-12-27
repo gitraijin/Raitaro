@@ -44,7 +44,7 @@ if [[ ${1:-} == upgrade ]]; then
   exec podman run --rm --privileged --security-opt label=disable -v "$PWD/..:/work" \
     raitaro-builder python3 /work/image/test/upgrade.py "${2:?from version}" "${3:?to version}"
 fi
-case ${1:-} in cluster) what=cluster ;; cluster-five) what=five ;; cluster-apps) what=clusterapps ;; import) what=import ;; secureboot) what=secureboot ;; encrypt) what=encrypt ;; encrypt-pin) what=encryptpin ;; update) what=abupdate ;; storage) what=storage ;; backup) what=backup ;; *) what=boot ;; esac
+case ${1:-} in cluster) what=cluster ;; cluster-five) what=five ;; cluster-apps) what=clusterapps ;; import) what=import ;; secureboot) what=secureboot ;; encrypt) what=encrypt ;; encrypt-pin) what=encryptpin ;; update) what=abupdate ;; storage) what=storage ;; backup) what=backup ;; wallet) what=wallet ;; *) what=boot ;; esac
 ./build.sh test
 exec podman run --rm --privileged --security-opt label=disable -v "$PWD/..:/work" "${fp_env[@]}" \
   raitaro-builder python3 /work/image/test/$what.py "/work/image/out/raitaro_$(cat VERSION)-test.qcow2"

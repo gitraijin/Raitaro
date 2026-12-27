@@ -14,6 +14,8 @@ small amounts. **A cluster runs on signet only**, joining one on mainnet is refu
 - **One sealed image.** Debian 13, checked at every boot, updated as a whole, and back to the version
   before when the new one is not healthy.
 - **Bitcoin Core and lnd**, the Lightning database in Postgres, peers over Tor.
+- **With a hardware wallet**: it can pay for channels, and they can pay out to it. A limit you set
+  tells you when too much lies on the node.
 - **Cluster.** An active machine, a standby with a live copy and a witness. Never two lnd at once: when
   it is unclear who may run it, nobody does.
 - **Apps**: BTCPay Server, ThunderHub, LNDg, Fulcrum, Mempool, Nextcloud, Immich, Jellyfin, Home

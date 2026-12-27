@@ -82,7 +82,7 @@ func TestLightningInput(t *testing.T) {
 	if maxFee(100) != 10 || maxFee(1e6) != 1e4 {
 		t.Error("the most a way may cost")
 	}
-	for _, a := range []string{"pay", "send", "open", "close"} {
+	for _, a := range []string{"pay", "send", "open", "close", "fund", "funded"} {
 		if !LightningMoves(a) {
 			t.Error(a, "needs a confirmation")
 		}

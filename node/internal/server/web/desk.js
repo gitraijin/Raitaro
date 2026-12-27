@@ -276,12 +276,13 @@ function copyRow(label, text) {
 }
 
 // ask shows a dialog and answers with what was typed (or true), or null.
+// input: one field, or a list of them with a label each; then the answer is a list.
 function ask(title, note, ok, input, danger) {
   const d = $('dialog')
   return new Promise(done => {
     let answer = null
-    const field = input && h('input', input)
-    d.replaceChildren(h('form', { method: 'dialog', onsubmit: () => { answer = field ? field.value.trim() : true } },
+    const many = Array.isArray(input), fields = many ? input.map(({ label, ...props }) => h('input', props)) : [], field = many ? h('div', {}, input.map((x, i) => h('label', { className: 'field' }, x.label, fields[i]))) : input && h('input', input)
+    d.replaceChildren(h('form', { method: 'dialog', onsubmit: () => { answer = many ? fields.map(f => f.value.trim()) : field ? field.value.trim() : true } },
       h('h2', {}, title), h('p', {}, note), field,
       h('div', { className: 'row' }, h('button', { type: 'button', className: 'quiet', onclick: () => d.close() }, t('cancel')),
         h('button', { className: danger ? 'danger' : '' }, ok))))

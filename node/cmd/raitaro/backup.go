@@ -178,6 +178,12 @@ func backupStatus() error {
 				if s.Verified > 0 { // the active machine checks for all
 					line += ", checked " + day(s.Verified)
 				}
+				if s.ChannelsTried > 0 { // sent by itself at every change
+					line += ", channel backup " + day(s.ChannelsAt)
+					if s.ChannelsTried > s.ChannelsAt {
+						line += " (a later one did not get through)"
+					}
+				}
 				if s.Error != "" {
 					line += ", failed: " + s.Error
 				}

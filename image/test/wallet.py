@@ -56,13 +56,73 @@ def main():
     check("the six newest blocks, the newest first", [b["height"] for b in c["blocks"]] == list(range(top, top - 6, -1)) and c["height"] == top and c["blocks"][0]["reward"] > 0, c)
     check("strangers see nothing of it", Web(one).call("POST", "/lightning/view", {})[0] == 401 and Web(one).call("GET", "/chain")[0] == 401)
 
+    # A channel paid for by another wallet, as with a hardware wallet: this node has nothing.
+    def signed(to, sat, sign=True, final=False, version=2):  # the format of the PSBT: 0 or 2
+        made = json.loads(peer.btc("walletcreatefundedpsbt", "[]", json.dumps([{to: f"{sat / 1e8:.8f}"}]), 0, json.dumps({"fee_rate": 2}), "true", 2, version))["psbt"]
+        return json.loads(peer.btc("walletprocesspsbt", made, "true", "ALL", "true", "true" if final else "false"))["psbt"] if sign else made
+    to_peer, relayed = f"{peer.pubkey}@{HOST}:9735", lambda: json.loads(peer.btc("getrawmempool"))
+    check("no payout to an address of another network", do("fund", peer=to_peer, amount=3_000_000, address="bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4")[0] == 400)
+    cold = peer.btc("getnewaddress")
+    r = do("fund", peer=to_peer, amount=3_000_000, address=cold)
+    check("without a reserve it says so before anybody signs", r[0] == 400 and "small reserve" in r[1]["error"], r)
+    peer.btc("sendtoaddress", good("address")["Address"], 0.001); wait("relayed", relayed, 30); peer.mine(1)
+    wait("reserve", lambda: view()["chain"] == 100_000, 30)
+    f = good("fund", peer=to_peer, amount=3_000_000, address=cold)
+    check("it names an address and waits", f["address"].startswith("bcrt1") and f["amount"] == 3_000_000 and view()["funding"]["id"] == f["id"], f)
+    no = lambda text, psbt, **more: (r := do("funded", **{"hash": f["id"], "psbt": psbt, **more})) and check(text[0], r[0] == 400 and text[1] in r[1]["error"], r)
+    no(("no PSBT", "not a PSBT"), "hello")
+    no(("one without a signature", "not signed"), signed(f["address"], 3_000_000, sign=False))
+    no(("one with another amount", "exact amount"), signed(f["address"], 2_999_999))
+    no(("one to somebody else", "exact amount"), signed(cold, 3_000_000))
+    no(("one for another channel", "not waiting"), signed(f["address"], 3_000_000), hash="ab" * 32)
+    check("nothing was sent until now", relayed() == [])
+    r = good("funded", hash=f["id"], psbt=signed(f["address"], 3_000_000))
+    wait("funding from elsewhere", lambda: relayed() == [r["txid"]], 60)
+    check("the node sends the payment", not view().get("funding") and view()["channels"][0]["state"] == "opening", view())
+    peer.mine(6)
+    c = wait("channel", lambda: (c := view()["channels"]) and c[0]["state"] == "open" and c[0]["active"] and c[0], 60)
+    check("the channel knows where it pays out", c["pay_to"] == cold and c["local"] > 2_900_000, c)
+
+    def shut(**more):
+        good("close", point=view()["channels"][0]["point"], rate=2, **more)
+        wait("closing transaction", relayed, 60); peer.mine(6)
+        wait("closed", lambda: view()["channels"] == [], 60)
+    shut()
+    check("closed, it goes straight there", float(peer.btc("getreceivedbyaddress", cold)) > 0.029 and view()["chain"] == 100_000, view())
+    f = good("fund", peer=to_peer, amount=1_000_000)
+    good("unfund", hash=f["id"])
+    check("given up", not view().get("funding"))
+    no(("too late", "not waiting"), signed(f["address"], 1_000_000))
+    f = good("fund", peer=to_peer, amount=1_000_000)
+    good("funded", hash=f["id"], psbt=signed(f["address"], 1_000_000, final=True, version=0))
+    wait("the second one", relayed, 60); peer.mine(6)
+    wait("channel", lambda: (c := view()["channels"]) and c[0]["state"] == "open" and c[0]["active"], 60)
+    cold = peer.btc("getnewaddress")
+    shut(address=cold)
+    check("an address can be named when it is closed", float(peer.btc("getreceivedbyaddress", cold)) > 0.0098 and view()["chain"] == 100_000, view())
+    top = int(peer.btc("getblockcount"))
+
     address = good("address")["Address"]
     check("an address nobody used stays the same", good("address")["Address"] == address)
     peer.btc("sendtoaddress", address, 0.2)
     wait("unconfirmed", lambda: view()["unconfirmed"] == 20_000_000, 30); peer.mine(3)
-    wait("coins", lambda: view()["chain"] == 20_000_000, 30)
+    wait("coins", lambda: view()["chain"] == 20_100_000, 30)
     check("coins arrive on-chain", view()["history"][0]["amount"] == 20_000_000, view()["history"])
     wait("a new block", lambda: web.call("GET", "/chain")[1]["height"] == top + 3, 30)
+
+    # A hint when there is more than its owner wants here; off until it is set.
+    check("no limit at first", v["limit"] == {"on": False, "sats": 0}, v["limit"])
+    check("a limit of nothing is none", do("limit", on=True, amount=0)[0] == 400)
+    good("limit", on=True, amount=50_000)
+    check("the limit is kept", view()["limit"] == {"on": True, "sats": 50_000})
+    heard = lambda: [x["kind"] for x in web.call("GET", "/notices")[1] if "more bitcoin on the node" in x.get("text", "")]
+    wait("the hint", heard, 540)
+    check("the bell tells it, without the amount", heard() == ["trouble"] and "50" not in str([x for x in web.call("GET", "/notices")[1] if x["kind"] == "trouble"][0]["text"]))
+    good("limit", on=False, amount=50_000)
+    check("turned off, the number stays", view()["limit"] == {"on": False, "sats": 50_000})
+    wait("over", lambda: "over" in heard(), 300)
+    check("and the hint is over", True)
+    pair()
 
     # A channel from the desktop.
     check("a peer that is none", do("open", peer="nobody@x:1", amount=1_000_000, rate=2)[0] == 400)
@@ -74,7 +134,7 @@ def main():
     wait("funding transaction", lambda: json.loads(peer.btc("getrawmempool")), 60); peer.mine(6)
     wait("channel", lambda: (c := view()["channels"]) and c[0]["state"] == "open" and c[0]["active"], 60)
     v = view()
-    check("the balance is in the channel now", 4_900_000 < v["local"] < 5_000_000 and v["remote"] < 1000 and v["chain"] < 15_000_000, v)
+    check("the balance is in the channel now", 4_900_000 < v["local"] < 5_000_000 and v["remote"] < 1000 and v["chain"] < 15_100_000, v)
     check("both sides see the same channel", peer.ln("listchannels")["channels"][0]["channel_point"] == v["channels"][0]["point"])
 
     # Pay, and be paid.

@@ -289,7 +289,7 @@ func (n *Node) watchTroubles(ctx context.Context) {
 	if data, err := os.ReadFile(notifyLog); err == nil {
 		json.Unmarshal(data, &known)
 	}
-	led, first, reach := false, true, true
+	led, first, reach, full := false, true, true, false
 	for {
 		select {
 		case <-ctx.Done():
@@ -304,7 +304,11 @@ func (n *Node) watchTroubles(ctx context.Context) {
 		}
 		look, cancel := context.WithTimeout(ctx, 20*time.Second)
 		before, _ := json.Marshal(known)
-		say := follow(known, n.troubles(look), time.Now())
+		now := n.troubles(look)
+		if full = n.purseOver(look, full); full {
+			now = append(now, purseFull)
+		}
+		say := follow(known, now, time.Now())
 		cancel()
 		if n.Cluster() != nil {
 			if now := n.leads(); now != led {
