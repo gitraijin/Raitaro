@@ -1,0 +1,27 @@
+services:
+  web:
+    image: docker.io/ghostfolio/ghostfolio:3.105.0@sha256:c45fbc17a17ef0ba0fc35235a2947620ad8801d916229fda172b2a1bad6f9dc3
+    mem_limit: 2g
+    stop_grace_period: 1m
+    environment:
+      ACCESS_TOKEN_SALT: ${RAITARO_SECRET}
+      JWT_SECRET_KEY: ${RAITARO_SECRET}
+      DATABASE_URL: postgresql://postgres:${RAITARO_SECRET}@db:5432/postgres?connect_timeout=300
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ""
+    depends_on:
+      db: { condition: service_healthy }
+  cache:
+    image: docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd
+  db:
+    image: docker.io/library/postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_PASSWORD: ${RAITARO_SECRET}
+    volumes:
+      - ./db:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 5s
+      retries: 60

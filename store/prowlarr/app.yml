@@ -1,0 +1,11 @@
+id: prowlarr
+name: Prowlarr
+version: 3.0.2
+author: Prowlarr
+description: One list of the places Radarr and Sonarr search in. Add them with http://radarr:7878 and http://sonarr:8989; the address of Prowlarr is http://prowlarr:9696. The first one to open it sets the password.
+needs: [internet, media]
+knows: [radarr, sonarr, transmission]
+cluster: follow
+open: http://{host}:9696/
+ports:
+  - { port: 9696, name: web, access: [lan, tailnet], to: "web:9696" }

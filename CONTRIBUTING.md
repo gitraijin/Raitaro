@@ -41,7 +41,7 @@ everybody with the next version of Raitaro.
 - Free software with a public source, that people use and somebody maintains.
 - Images from the project itself or a well-known builder, pinned as `name:1.2.3@sha256:...`, and at least
   two weeks old. Only one that closes a security hole may be younger.
-- An app that asks for as little as it can. `internet` goes through a proxy; `network`, `files` and
+- An app that asks for as little as it can. `internet` goes through a proxy; `network`, `files`, `media` and
   `lnd:invoice` need a reason in the pull request.
 - No telemetry that cannot be switched off. Switch it off in `compose.yml`.
 - A password from the start: `login` with `${RAITARO_SECRET}`, or say in the description that the first one

@@ -1,0 +1,10 @@
+id: convertx
+name: ConvertX
+version: 0.20.0
+author: ConvertX
+description: Converts files from one format into another, over a thousand of them, pictures, video, sound, documents and books. The first one to open it makes the account. Converted files are deleted after a day.
+needs: []
+cluster: follow
+open: https://{host}:3008/
+ports:
+  - { port: 3008, name: web, access: [lan, tailnet], to: "web:3000", https: true }

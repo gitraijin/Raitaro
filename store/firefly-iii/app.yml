@@ -1,0 +1,10 @@
+id: firefly-iii
+name: Firefly III
+version: 6.7.17
+author: Firefly III
+description: A full set of books for your household. Accounts, categories, budgets, rules and recurring payments, with reports on where the money goes. The first one to open it makes the account of the owner.
+needs: [internet]
+cluster: follow
+open: http://{host}:8091/
+ports:
+  - { port: 8091, name: web, access: [lan, tailnet], to: "web:8080" }

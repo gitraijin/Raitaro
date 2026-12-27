@@ -1,0 +1,9 @@
+services:
+  web:
+    image: docker.io/gotson/komga:1.30.3@sha256:3585021bc37f2a6dd4247c7501c918cf5d760f4e20aaded6cbdc02730369e115
+    user: "1000:1000"
+    mem_limit: 2g
+    stop_grace_period: 1m
+    volumes:
+      - ./config:/config
+      - files:/data:ro

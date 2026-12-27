@@ -1,0 +1,11 @@
+id: radarr
+name: Radarr
+version: 6.4.4
+author: Radarr
+description: Keeps your collection of films, looks for the ones you miss and hands them to Transmission. Add Transmission with the host "transmission" and choose a folder under /files. The first one to open it sets the password.
+needs: [internet, files, media]
+knows: [transmission, prowlarr, jellyfin]
+cluster: follow
+open: http://{host}:7878/
+ports:
+  - { port: 7878, name: web, access: [lan, tailnet], to: "web:7878" }

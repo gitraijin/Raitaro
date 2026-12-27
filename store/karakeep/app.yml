@@ -1,6 +1,6 @@
 id: karakeep
 name: Karakeep
-version: 0.36.0
+version: 0.36.0-1
 author: Karakeep
 description: Keeps links, notes and pictures, saves the pages behind them and finds everything again. Works with browser extensions and phone apps. The first account is the one of the administrator. Wants 2 GB of memory.
 needs: [internet]

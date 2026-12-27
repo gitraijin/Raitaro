@@ -1,0 +1,9 @@
+services:
+  web:
+    image: docker.io/bellamy/wallos:6.1.1@sha256:baa4217cd07cfa10730b451a70d1b6da61e5d3f947f2db33f27ee5c578d935cc
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      - ./db:/var/www/html/db
+      - ./logos:/var/www/html/images/uploads/logos

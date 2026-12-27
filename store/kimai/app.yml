@@ -1,0 +1,11 @@
+id: kimai
+name: Kimai
+version: 2.57.0
+author: Kimai
+description: Records your working hours by customer and project, and makes reports and invoices from them.
+needs: []
+cluster: follow
+login: admin
+open: http://{host}:8093/
+ports:
+  - { port: 8093, name: web, access: [lan, tailnet], to: "web:8001" }

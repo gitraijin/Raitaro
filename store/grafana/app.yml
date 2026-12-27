@@ -1,0 +1,11 @@
+id: grafana
+name: Grafana
+version: 13.4.0
+author: Grafana Labs
+description: Draws charts and dashboards from your own sources, like Prometheus or a database. For a source at home allow its address on the page of the app.
+needs: [internet]
+cluster: follow
+login: admin
+open: http://{host}:3003/
+ports:
+  - { port: 3003, name: web, access: [lan, tailnet], to: "web:3000" }

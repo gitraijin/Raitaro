@@ -1,9 +1,9 @@
 id: transmission
 name: Transmission
-version: 4.1.4
+version: 4.1.4-1
 author: Transmission
 description: A small BitTorrent client. What it loads is in the folder Downloads of the shared files, where Files and Jellyfin see it. It reaches the internet directly, with the address of your connection.
-needs: [network, files]
+needs: [network, files, media]
 cluster: follow
 login: admin
 open: http://{host}:9091/

@@ -1,0 +1,10 @@
+id: vikunja
+name: Vikunja
+version: 2.8.0
+author: Vikunja
+description: Your tasks as lists, boards, calendars and plans, for you alone or shared with others. Whoever opens it can make an account, so put Kinko Gate in front if not everybody at home should.
+needs: [internet]
+cluster: follow
+open: https://{host}:3456/
+ports:
+  - { port: 3456, name: web, access: [lan, tailnet], to: "web:3456", https: true }

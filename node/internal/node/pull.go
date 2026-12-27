@@ -68,6 +68,14 @@ func usesFiles(id string) bool {
 	return err == nil && p.Has("files")
 }
 
+func usesMedia(id string) bool {
+	if !isPackage(id) {
+		return false
+	}
+	p, err := loadPackage(id)
+	return err == nil && p.Has("media")
+}
+
 func usesFilesNeeds(needs []string) bool { return slices.Contains(needs, "files") }
 
 // blockCache keeps the sums of large files, so that a database is not read as a

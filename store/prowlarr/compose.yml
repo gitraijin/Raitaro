@@ -1,0 +1,9 @@
+services:
+  web:
+    image: docker.io/linuxserver/prowlarr:3.0.2@sha256:45117ba8439e2337a92ffe38a451a4dafc0be771754d05d88cdf102419d09646
+    stop_grace_period: 1m
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+    volumes:
+      - ./config:/config

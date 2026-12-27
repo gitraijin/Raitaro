@@ -1,0 +1,10 @@
+id: komga
+name: Komga
+version: 1.30.3
+author: Komga
+description: Your comics, manga and e-books, read in the browser or in an app, and it remembers the page. Choose the folder under /data, it holds the shared files. The first one to open it makes the account of the administrator.
+needs: [internet, files]
+cluster: follow
+open: http://{host}:25600/
+ports:
+  - { port: 25600, name: web, access: [lan, tailnet], to: "web:25600" }

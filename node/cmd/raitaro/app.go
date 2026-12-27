@@ -193,6 +193,7 @@ func grants(needs []string) string {
 		"lnd:invoice":  "make invoices and see whether they are paid", "tor": "reach the internet through Tor",
 		"internet": "reach the internet, but not your own network", "electrum": "look up addresses in Fulcrum",
 		"files":   "read and change the shared files of the node",
+		"media":   "talk to the other media apps on this machine, like Transmission and Jellyfin",
 		"network": "reach the devices in your own network and the internet, directly", "dns": "ask for names in the internet",
 		"gpu": "use a graphics card, if you say so", "serial": "use USB sticks, if you say so",
 	}

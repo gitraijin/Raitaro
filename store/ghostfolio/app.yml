@@ -1,0 +1,10 @@
+id: ghostfolio
+name: Ghostfolio
+version: 3.105.0
+author: Ghostfolio
+description: Your shares, funds and coins in one place, and how they do over the years. Prices come from Yahoo Finance and CoinGecko. The first one to open it becomes the administrator and gets a key to sign in with; keep it safe.
+needs: [internet]
+cluster: follow
+open: https://{host}:3334/
+ports:
+  - { port: 3334, name: web, access: [lan, tailnet], to: "web:3333", https: true }

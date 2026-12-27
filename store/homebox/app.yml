@@ -1,0 +1,10 @@
+id: homebox
+name: Homebox
+version: 0.27.1
+author: Homebox
+description: What you own and where it is, with photos, receipts, warranties and labels to print. The first one to open it makes an account.
+needs: []
+cluster: follow
+open: http://{host}:3100/
+ports:
+  - { port: 3100, name: web, access: [lan, tailnet], to: "web:7745" }

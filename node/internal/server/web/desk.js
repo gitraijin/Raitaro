@@ -292,9 +292,9 @@ function ask(title, note, ok, input, danger) {
 
 // --- the app store ---------------------------------------------------------------
 const SHELVES = [['pay', ['btcpay', 'nwc']], ['wallet', ['mempool', 'fulcrum', 'blindbit']], ['node', ['thunderhub', 'lndg', 'public-pool', 'monitoring', 'uptime-kuma', 'tailscale', 'backup-server']],
-  ['home', ['immich', 'nextcloud', 'files', 'shares', 'syncthing', 'paperless', 'stirling-pdf', 'vaultwarden', 'home-assistant', 'pihole', 'actual', 'mealie', 'memos', 'trilium', 'karakeep', 'freshrss']],
-  ['media', ['artcraft', 'jellyfin', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube']],
-  ['tools', ['n8n', 'searxng', 'forgejo', 'ntfy', 'changedetection', 'it-tools']], ['ai', ['ollama', 'opencode', 'hermes', 'openclaw']]]
+  ['home', ['immich', 'nextcloud', 'files', 'shares', 'syncthing', 'paperless', 'stirling-pdf', 'vaultwarden', 'home-assistant', 'pihole', 'actual', 'mealie', 'memos', 'trilium', 'karakeep', 'linkwarden', 'freshrss', 'firefly-iii', 'wallos', 'ghostfolio', 'homebox', 'vikunja', 'bookstack']],
+  ['media', ['artcraft', 'jellyfin', 'audiobookshelf', 'navidrome', 'komga', 'romm', 'transmission', 'metube', 'seerr', 'radarr', 'sonarr', 'prowlarr']],
+  ['tools', ['n8n', 'grafana', 'kimai', 'excalidraw', 'convertx', 'searxng', 'forgejo', 'ntfy', 'changedetection', 'it-tools']], ['ai', ['ollama', 'opencode', 'hermes', 'openclaw']]]
 const tagline = a => I18N.en['app.' + a.id] ? t('app.' + a.id) : a.description
 
 async function appAction(a, action, more) {
@@ -462,7 +462,7 @@ function deviceGroup(a) {
     h('p', { className: 'note' }, t('dev.note')))
 }
 // gateGroup: whether raitarod asks who is there before it lets anybody to the app.
-const PHONES = ['immich', 'nextcloud', 'jellyfin', 'home-assistant', 'audiobookshelf', 'navidrome', 'ntfy', 'mealie', 'paperless'] // their own apps know no such door
+const PHONES = ['immich', 'nextcloud', 'jellyfin', 'home-assistant', 'audiobookshelf', 'navidrome', 'ntfy', 'mealie', 'paperless', 'komga', 'linkwarden', 'vikunja', 'homebox', 'firefly-iii', 'kimai', 'radarr', 'sonarr'] // their own apps know no such door
 function gateGroup(a) {
   if (!a.can_gate && !a.gate) return null
   const box = (value, on) => h('label', { className: 'place' }, h('input', { type: 'radio', name: 'gate', value, checked: on,
@@ -500,7 +500,7 @@ function loginGroup(a) {
 }
 
 // What to know before and after installing one of these.
-const NOTES = [[['immich', 'jellyfin', 'audiobookshelf', 'navidrome', 'actual', 'n8n', 'memos', 'karakeep', 'romm', 'forgejo', 'trilium'], 'note.first'], [['pihole'], 'note.dns'], [['files', 'immich', 'jellyfin', 'artcraft', 'paperless', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube', 'syncthing'], 'note.files'], [['ollama'], 'note.ollama']]
+const NOTES = [[['immich', 'jellyfin', 'audiobookshelf', 'navidrome', 'actual', 'n8n', 'memos', 'karakeep', 'romm', 'forgejo', 'trilium', 'radarr', 'sonarr', 'prowlarr', 'seerr', 'komga', 'homebox', 'wallos', 'firefly-iii', 'linkwarden', 'convertx', 'ghostfolio'], 'note.first'], [['pihole'], 'note.dns'], [['files', 'immich', 'jellyfin', 'artcraft', 'paperless', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube', 'syncthing', 'komga', 'radarr', 'sonarr'], 'note.files'], [['ollama'], 'note.ollama']]
 
 function appWindow(a) {
   // An app that asks for something has its button below the questions.

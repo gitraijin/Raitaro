@@ -32,6 +32,7 @@ import (
 	"time"
 
 	"raitaro/internal/api"
+	"raitaro/internal/pack"
 )
 
 const dockerSocket = "/run/docker.sock"
@@ -653,6 +654,13 @@ func (n *Node) installApp(ctx context.Context, id string, run bool) error {
 // appCompose runs docker compose for an app and returns its output; an error
 // carries the last lines of what compose said.
 func appCompose(ctx context.Context, id string, args ...string) (string, error) {
+	if len(args) > 0 && args[0] == "up" && isPackage(id) {
+		if p, err := loadPackage(id); err == nil && p.Has("media") {
+			if err := mediaNet(ctx); err != nil {
+				return "", err
+			}
+		}
+	}
 	conf := filepath.Join(appConfigRoot, id)
 	base := []string{"compose", "--progress", "quiet", "--env-file", filepath.Join(conf, ".env")}
 	cmd := exec.CommandContext(ctx, "docker")
@@ -668,6 +676,20 @@ func appCompose(ctx context.Context, id string, args ...string) (string, error) 
 		return "", errors.New(cmpOr(lastLines(stderr.String(), 3), "docker compose: "+err.Error()))
 	}
 	return stdout.String(), nil
+}
+
+// mediaNet makes the network the media apps share, if it is not there. It has no
+// way out: "internal", and the firewall knows its interface as one of an app.
+func mediaNet(ctx context.Context) error {
+	if exec.CommandContext(ctx, "docker", "network", "inspect", pack.MediaNet).Run() == nil {
+		return nil
+	}
+	out, err := exec.CommandContext(ctx, "docker", "network", "create", "--internal", "--subnet", pack.MediaSubnet,
+		"-o", "com.docker.network.bridge.name="+pack.MediaBridge, pack.MediaNet).CombinedOutput()
+	if err != nil && !strings.Contains(string(out), "already exists") {
+		return fmt.Errorf("the network of the media apps: %s", lastLines(string(out), 2))
+	}
+	return nil
 }
 
 // AppPassword is what the node made up for an app to sign in with, in a cluster

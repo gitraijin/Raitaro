@@ -41,7 +41,7 @@ const (
 var files = []string{"app.yml", "compose.yml", "icon.svg"}
 
 // Grants are what an app may ask for in "needs". Whoever installs it sees them.
-var Grants = []string{"bitcoind", "full", "lnd:readonly", "lnd:invoice", "electrum", "tor", "internet", "dns", "files", "network", "gpu", "serial"}
+var Grants = []string{"bitcoind", "full", "lnd:readonly", "lnd:invoice", "electrum", "tor", "internet", "dns", "files", "network", "media", "gpu", "serial"}
 
 // The ways an app can live in a cluster, see docs/apps.md.
 var ClusterKinds = []string{"each", "one", "follow"}
@@ -67,6 +67,7 @@ type Manifest struct {
 	Login       string   `yaml:"login"` // the user name; the password is RAITARO_SECRET
 	Ports       []Port   `yaml:"ports"`
 	Cluster     string   `yaml:"cluster"`
+	Knows       []string `yaml:"knows"`     // with "media": the apps it calls by their id
 	GateFree    []string `yaml:"gate_free"` // paths that stay open with a gate in front: what programs with a login of their own ask for
 	Skip        []string `yaml:"skip"`      // folders a backup leaves out: they can be made again
 }
@@ -259,6 +260,14 @@ func (p *Package) checkManifest() error {
 			return fmt.Errorf("needs %q: an app can ask for %s", n, strings.Join(Grants, ", "))
 		}
 	}
+	if len(m.Knows) > 0 && !p.Has("media") {
+		return errors.New("knows: \"needs\" has to ask for media")
+	}
+	for _, k := range m.Knows {
+		if !idRe.MatchString(k) || k == m.ID || p.compose.Services[k].Image != "" {
+			return fmt.Errorf("knows %q: the id of another app, and no service of this one", k)
+		}
+	}
 	if p.Has("internet") && p.Has("network") {
 		return errors.New("needs: network has the internet in it")
 	}
@@ -447,6 +456,31 @@ func Gateway(net int) string { return fmt.Sprintf("10.213.%d.1", net) }
 // Bridge is the interface of that network, as the firewall knows it.
 func Bridge(net int) string { return fmt.Sprintf("rta-%d", net) }
 
+// The apps with "media" share one more network, which leads nowhere else. Its
+// interface is called like those of the apps, so the same rules of the firewall
+// close it off from the node.
+const (
+	MediaNet    = "raitaro-media"
+	MediaBridge = "rta-media"
+	MediaSubnet = "10.214.0.0/16"
+)
+
+// MediaAddr is the address of an app in it. It follows from the id, so an app
+// knows where another one will be before that is installed.
+func MediaAddr(id string) string {
+	h := sha256.Sum256([]byte(id))
+	return fmt.Sprintf("10.214.%d.%d", 1+h[0]%250, 1+h[1]%250)
+}
+
+// face is the service behind the app's first port, the one others may call.
+func (p *Package) face() string {
+	if len(p.Manifest.Ports) == 0 {
+		return ""
+	}
+	name, _, _ := strings.Cut(p.Manifest.Ports[0].To, ":")
+	return name
+}
+
 // Has tells whether the app was granted this; "lnd" stands for either kind.
 func (p *Package) Has(need string) bool {
 	return slices.ContainsFunc(p.Manifest.Needs, func(n string) bool { return n == need || strings.HasPrefix(n, need+":") })
@@ -580,11 +614,19 @@ func (p *Package) Compose(net int, data string, vars map[string]string, dev Devi
 		for j, other := range names {
 			hosts = append(hosts, other+":"+addr(j))
 		}
+		networks, peers := m{"default": m{"ipv4_address": addr(i)}}, names
+		if p.Has("media") && name == p.face() {
+			networks["media"] = m{"ipv4_address": MediaAddr(p.Manifest.ID)}
+			peers = slices.Concat(names, p.Manifest.Knows)
+			for _, k := range p.Manifest.Knows {
+				hosts = append(hosts, k+":"+MediaAddr(k))
+			}
+		}
 		env := m{}
 		if p.Has("internet") {
 			// The only way out is raitarod's proxy, which knows no way into the
 			// LAN. Programs look for either spelling.
-			proxy, direct := fmt.Sprintf("http://%s:%d", Gateway(net), ProxyPort), "localhost,127.0.0.1,0.0.0.0,"+strings.Join(names, ",")
+			proxy, direct := fmt.Sprintf("http://%s:%d", Gateway(net), ProxyPort), "localhost,127.0.0.1,0.0.0.0,"+strings.Join(peers, ",")
 			for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"} {
 				env[k] = proxy
 			}
@@ -596,7 +638,7 @@ func (p *Package) Compose(net int, data string, vars map[string]string, dev Devi
 		}
 		o := m{
 			"image": s.Image, "restart": "unless-stopped", "environment": env, "extra_hosts": hosts,
-			"networks":     m{"default": m{"ipv4_address": addr(i)}},
+			"networks":     networks,
 			"cap_drop":     []string{"ALL"},
 			"cap_add":      []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID", "KILL", "NET_BIND_SERVICE"},
 			"security_opt": []string{"no-new-privileges:true"},
@@ -681,13 +723,14 @@ func (p *Package) Compose(net int, data string, vars map[string]string, dev Devi
 	if bad != nil {
 		return nil, bad
 	}
-	return json.MarshalIndent(m{
-		"name": "raitaro-" + p.Manifest.ID, "services": services,
-		"networks": m{"default": m{
-			"driver": "bridge", "driver_opts": m{"com.docker.network.bridge.name": Bridge(net)},
-			"ipam": m{"config": []m{{"subnet": fmt.Sprintf("10.213.%d.0/24", net), "gateway": Gateway(net)}}},
-		}},
-	}, "", " ")
+	networks := m{"default": m{
+		"driver": "bridge", "driver_opts": m{"com.docker.network.bridge.name": Bridge(net)},
+		"ipam": m{"config": []m{{"subnet": fmt.Sprintf("10.213.%d.0/24", net), "gateway": Gateway(net)}}},
+	}}
+	if p.Has("media") {
+		networks["media"] = m{"external": true, "name": MediaNet}
+	}
+	return json.MarshalIndent(m{"name": "raitaro-" + p.Manifest.ID, "services": services, "networks": networks}, "", " ")
 }
 
 // AppYML is the manifest in the form the rest of raitarod reads, one value

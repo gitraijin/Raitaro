@@ -1,0 +1,10 @@
+id: wallos
+name: Wallos
+version: 6.1.1
+author: Wallos
+description: All your subscriptions in one place, what they cost a month and when the next payment is due. The first one to open it makes the account of the administrator.
+needs: [internet]
+cluster: follow
+open: http://{host}:8282/
+ports:
+  - { port: 8282, name: web, access: [lan, tailnet], to: "web:80" }

@@ -1,0 +1,10 @@
+id: linkwarden
+name: Linkwarden
+version: 2.17.0
+author: Linkwarden
+description: Bookmarks in collections, alone or together, and a copy of every page in case it disappears. The first one to open it makes the account of the administrator. Wants 3 GB of memory.
+needs: [internet]
+cluster: follow
+open: https://{host}:3007/
+ports:
+  - { port: 3007, name: web, access: [lan, tailnet], to: "web:3000", https: true }

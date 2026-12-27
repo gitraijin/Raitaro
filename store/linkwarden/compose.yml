@@ -1,0 +1,31 @@
+services:
+  web:
+    image: ghcr.io/linkwarden/linkwarden:v2.17.0@sha256:7c11fde57d1a0c819b6de0079966eba3a33584d718464af7dacde22bd470ae46
+    mem_limit: 3g
+    stop_grace_period: 1m
+    environment:
+      DATABASE_URL: postgresql://postgres:${RAITARO_SECRET}@db:5432/postgres
+      NEXTAUTH_SECRET: ${RAITARO_SECRET}
+      NEXTAUTH_URL: ${RAITARO_URL}/api/v1/auth
+      NEXT_TELEMETRY_DISABLED: "1"
+    volumes:
+      - ./data:/data/data
+    entrypoint: [sh, -c]
+    command:
+      - |
+        export PROXY=$$HTTP_PROXY PATH=/data/node_modules/.bin:$$PATH
+        prisma migrate deploy --schema=/data/packages/prisma/schema.prisma || exit 1
+        exec concurrently -k -n web,worker "cd /data/apps/web && exec next start" "cd /data/apps/worker && exec tsx worker.ts"
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: docker.io/library/postgres:18.6@sha256:e3d24f6906d0760bf4da0dae872415391ededefad23fd471c47dc53b0ddf3c42
+    stop_grace_period: 1m
+    environment:
+      POSTGRES_PASSWORD: ${RAITARO_SECRET}
+    volumes:
+      - ./db:/var/lib/postgresql
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 5s
+      retries: 60

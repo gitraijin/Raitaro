@@ -1,0 +1,10 @@
+id: bookstack
+name: BookStack
+version: 26.12
+author: BookStack
+description: A wiki in books, chapters and pages, easy enough for the whole family or a club. The first sign-in is admin@admin.com with the password "password"; change both right away.
+needs: []
+cluster: follow
+open: https://{host}:6875/
+ports:
+  - { port: 6875, name: web, access: [lan, tailnet], to: "web:80", https: true }

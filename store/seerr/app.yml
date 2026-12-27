@@ -1,0 +1,11 @@
+id: seerr
+name: Seerr
+version: 3.5.2
+author: Seerr
+description: Your family wishes for films and series here, and Radarr and Sonarr get them. Set it up with the hosts "jellyfin", "radarr" and "sonarr". The first one to open it becomes the administrator.
+needs: [internet, media]
+knows: [jellyfin, radarr, sonarr]
+cluster: follow
+open: http://{host}:5055/
+ports:
+  - { port: 5055, name: web, access: [lan, tailnet], to: "web:5055" }

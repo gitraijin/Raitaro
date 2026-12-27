@@ -1,0 +1,19 @@
+services:
+  web:
+    image: docker.io/fireflyiii/core:version-6.7.17@sha256:a779d12146e5fdbaa86e6a29aa1cec07b441252fc957c2dd18bb7be3c4b4e75d
+    user: "33:33"
+    environment:
+      DB_CONNECTION: sqlite
+      TRUSTED_PROXIES: "**"
+      KEY: ${RAITARO_SECRET}
+    volumes:
+      - ./db:/var/www/html/storage/database
+      - ./upload:/var/www/html/storage/upload
+    # Firefly wants keys of exactly 32 letters. Once a night it books what recurs.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        export APP_KEY=$$(echo $$KEY | cut -c1-32) STATIC_CRON_TOKEN=$$(echo $$KEY | cut -c33-64)
+        touch /var/www/html/storage/database/database.sqlite
+        (while sleep 3600; do [ $$(date +%H) != 03 ] || curl -fsS -o /dev/null http://127.0.0.1:8080/api/v1/cron/$$STATIC_CRON_TOKEN; done) &
+        exec docker-php-serversideup-entrypoint /init

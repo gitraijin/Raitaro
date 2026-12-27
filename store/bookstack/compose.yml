@@ -1,0 +1,38 @@
+services:
+  web:
+    image: docker.io/linuxserver/bookstack:26.12.20261208@sha256:bdee00a7d882e3cedc70aee7b2c66dcdca4d0008a1f92f764f3f6396516fa7be
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      APP_URL: ${RAITARO_URL}
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_DATABASE: bookstack
+      DB_USERNAME: bookstack
+      DB_PASSWORD: ${RAITARO_SECRET}
+      SECRET: ${RAITARO_SECRET}
+    volumes:
+      - ./config:/config
+    # It wants a key of 32 bytes in base64.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        export APP_KEY=base64:$$(printf %.32s $$SECRET | base64)
+        exec /init
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: docker.io/library/mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    stop_grace_period: 1m
+    environment:
+      MARIADB_DATABASE: bookstack
+      MARIADB_USER: bookstack
+      MARIADB_PASSWORD: ${RAITARO_SECRET}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - ./db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      retries: 60

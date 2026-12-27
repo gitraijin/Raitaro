@@ -115,6 +115,7 @@ have each.
 | `internet` | `HTTP_PROXY` and its relatives, set by raitarod | HTTP(S) to public addresses. The home network, the tailnet and the node itself stay closed, unless the user allows single addresses (`raitaro app allow`, or on the app's page) |
 | `dns` | `${RAITARO_DNS}` | names in the internet; raitarod asks Quad9 or Cloudflare over TLS |
 | `network` | | the home network and the internet without a proxy, and mDNS to find devices. The node, the tailnet, the cluster and other apps stay closed |
+| `media` | the other app's id as a host name | a closed network the media apps share, so that Radarr finds Transmission and Seerr finds Jellyfin. The app names in `knows: [transmission, jellyfin]` whom it calls, at the port the program listens on. Only the service behind its first port is in there; it leads neither to the node nor to other apps, but every app with `media` can be called by the others. They live in one place, like those with `files` |
 | `gpu` | | a graphics card, if the user hands one over (`raitaro app devices ID any`). For AMD a service may name another image, `image_amd` |
 | `serial` | | USB sticks for Zigbee and the like, if the user hands them over (`raitaro app devices ID serial`) |
 | `files` | | the shared folder of the machine, as the volume `files:/path` or `files:/path:ro`, owned by user 1000. The apps that use it live in one place, see "In a cluster" |
@@ -162,10 +163,15 @@ closes security holes may be younger.
 | `artcraft` | editors for photos, drawings, video and 3D | A Linux desktop in the browser (HTTPS); the shared files are in `/projects`. One desktop for everybody who has the password |
 | `audiobookshelf`, `navidrome`, `romm` | audiobooks, music, old games | They read the shared files; RomM wants `roms/PLATFORM` there |
 | `transmission`, `metube` | torrents, videos from the web | Into `Downloads` and `Videos` of the shared files. Transmission has `network`: torrents do not go through a proxy |
+| `radarr`, `sonarr`, `prowlarr`, `seerr` | films, series, where to search, wishes | They reach each other, Transmission and Jellyfin by their ids (`media`): `transmission` port 9091 with its user and password, `http://radarr:7878`, `http://sonarr:8989`, `http://prowlarr:9696`, `jellyfin` port 8096. Films and downloads are both under `/files`, so a finished one is linked, not copied |
+| `komga` | comics and e-books | It reads the shared files |
 | `paperless`, `stirling-pdf` | documents, PDFs | Paperless takes in what lands in `Scans` of the shared files |
 | `syncthing` | the same folders on all devices | `network`; only TCP 22000 reaches it from outside, it finds the rest by itself |
 | `actual`, `mealie`, `memos`, `trilium`, `karakeep`, `freshrss` | budget, recipes, notes, bookmarks, news | Actual and Karakeep over HTTPS |
 | `n8n`, `forgejo`, `searxng`, `ntfy`, `changedetection`, `it-tools` | workflows, git, search, messages, watching pages, small tools | SearXNG gets the proxy written into its settings, it does not look for one. git over ssh is on port 2223 |
+| `linkwarden`, `vikunja`, `bookstack`, `homebox` | bookmarks, tasks, a wiki, belongings | BookStack starts with a known password that has to be changed, its page says so. Anybody who opens Vikunja can make an account |
+| `firefly-iii`, `wallos`, `ghostfolio`, `kimai` | money, subscriptions, shares, working hours | |
+| `grafana`, `excalidraw`, `convertx` | charts, sketches, converting files | A source of Grafana at home has to be allowed first (`raitaro app allow`) |
 | `ollama` | language models, with Open WebUI | On the processor, or on an Intel, AMD or NVIDIA card. Its API is on port 11435 |
 | `vaultwarden` | passwords | HTTPS; phones want a name and a real certificate |
 | `home-assistant` | the smart home | In the home network, but not on the node; Zigbee sticks can be handed over |

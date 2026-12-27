@@ -10,6 +10,7 @@ began, passed, failed = time.time(), 0, []
 vm = VM("storenew" + os.environ.get("PART", ""), IMAGE, ram=int(os.environ.get("RAM", 9216)))
 app = lambda args, **k: vm.ssh(f"sudo raitaro app {args} 2>&1", timeout=1500, **k)
 secret = lambda id: app(f"password {id}").split()[-1]
+ALL = []  # the headers of the last answer, each one
 CTX = ssl._create_unverified_context()
 
 
@@ -23,6 +24,7 @@ def http_(port, path="/", body=None, headers=None, tls=False, form=False, method
     try:
         c.request(method or ("GET" if body is None else "POST"), path, data, h)
         r = c.getresponse()
+        ALL[:] = r.getheaders()
         return r.status, dict(r.getheaders()), r.read(3_000_000).decode(errors="replace")
     except (OSError, http.client.HTTPException) as e:
         return 0, {}, str(e)
@@ -34,7 +36,7 @@ def basic(user, password): return {"Authorization": "Basic " + base64.b64encode(
 
 
 def need(what, ok, detail=""):
-    if not ok: raise AssertionError(f"{what}: {str(detail)[:500]}")
+    if not ok: raise AssertionError(f"{what}: {str(detail)[:1500]}")
 
 
 # What each app has to do beyond showing its page. p is its password.
@@ -104,19 +106,137 @@ def forgejo(g, p): r = g("/api/v1/version"); need("api", r[0] == 200, r); need("
 def trilium(g, p): r = g("/api/health-check"); need("healthy", r[0] == 200, r)
 def metube(g, p): need("version", g("/version")[0] == 200); vm.ssh("sudo docker exec raitaro-metube-web-1 sh -c 'touch /files/Videos/x || mkdir -p /files/Videos'")
 
+def komga(g, p):
+    r = g("/api/v1/claim", {}, {"X-Komga-Email": "a@example.com", "X-Komga-Password": "test1234"}); need("first account", r[0] == 200, r)
+    vm.ssh("sudo mkdir -p /data/files/Comics && sudo chown 1000:1000 /data/files/Comics")
+    r = g("/api/v1/filesystem", {"path": "/data"}, basic("a@example.com", "test1234")); need("sees the shared files", "Comics" in r[2], r)
+def homebox(g, p):
+    r = g("/api/v1/users/register", {"name": "a", "email": "a@example.com", "password": "Store-test-1"}); need("first account", r[0] in (200, 204), r)
+    r = g("/api/v1/users/login", {"username": "a@example.com", "password": "Store-test-1"}); need("sign in", r[0] == 200 and "token" in r[2], r)
+def wallos(g, p):
+    r = g("/registration.php"); need("first account", r[0] == 200 and "password" in r[2], r)
+    need("the database can be written", vm.ssh("sudo docker exec raitaro-wallos-web-1 sh -c 'ls -s db/wallos.db'").split()[0] != "0")
+def firefly_iii(g, p):
+    r = g("/register"); need("first account", r[0] == 200 and "password_confirmation" in r[2], r)
+    token = vm.ssh("sudo docker exec raitaro-firefly-iii-web-1 sh -c 'echo $KEY | cut -c33-64'").strip()
+    r = g("/api/v1/cron/" + token); need("the nightly job", r[0] == 200 and "recurring_transactions" in r[2], r)
+def linkwarden(g, p):
+    r = g("/api/v1/users", {"name": "a", "username": "tester", "password": "test1234"}); need("first account", r[0] in (200, 201), r)
+    r = g("/api/v1/session", {"username": "tester", "password": "test1234"}); need("sign in", r[0] == 200, r)
+    a = {"Authorization": "Bearer " + json.loads(r[2])["response"]["token"]}
+    r = g("/api/v1/links", {"url": "https://example.com", "type": "url"}, a); need("takes a link", r[0] == 200, r); id = json.loads(r[2])["response"]["id"]
+    def kept():
+        global last; last = g(f"/api/v1/links/{id}", headers=a)[2]; x = json.loads(last)["response"]
+        return (x.get("readable") or "").endswith(".json") or (x.get("image") or "").startswith("archives")
+    try: wait("a copy of the page", kept, 200)
+    except TimeoutError: need("a copy of the page", False, last)
+def bookstack(g, p):
+    r = g("/login"); need("sign-in page", r[0] == 200 and 'name="_token"' in r[2], r)
+    cookie = "; ".join(x.split(";")[0] for x in http_cookies(g, "/login")); r = g("/login", headers={"Cookie": cookie})
+    r = g("/login", {"_token": re.search(r'name="_token" value="([^"]+)"', r[2])[1], "email": "admin@admin.com", "password": "password"}, {"Cookie": cookie}, form=True)
+    need("the first sign-in of the description", r[0] == 302 and not r[1].get("Location", r[1].get("location", "")).endswith("/login"), r[:2])
+def vikunja(g, p):
+    r = g("/api/v1/register", {"username": "tester", "email": "a@example.com", "password": "Store-test-1"}); need("account", r[0] == 200, r)
+    r = g("/api/v1/login", {"username": "tester", "password": "Store-test-1"}); need("sign in", r[0] == 200 and "token" in r[2], r)
+def excalidraw(g, p): need("page", "excalidraw" in g("/")[2].lower())
+def grafana(g, p): r = g("/api/org", headers=basic("admin", p)); need("sign in", r[0] == 200, r); need("closed without", g("/api/org")[0] == 401)
+def convertx(g, p):
+    need("first account", g("/setup")[0] == 200); r = g("/register", {"email": "a@example.com", "password": "Store-test-1"}, form=True); need("account", r[0] in (200, 302), r)
+    r = g("/register", {"email": "b@example.com", "password": "Store-test-1"}, form=True); need("no second one", "auth=" not in str(r[1]).lower(), r[:2])
+def kimai(g, p):
+    r = g("/en/login"); need("sign-in page", r[0] == 200 and "_csrf_token" in r[2], r)
+    time.sleep(5)  # its password is set in the background
+    cookie = "; ".join(x.split(";")[0] for x in http_cookies(g, "/en/login")); r = g("/en/login", headers={"Cookie": cookie})
+    r = g("/en/login_check", {"_username": "admin", "_password": p, "_csrf_token": re.search(r'name="_csrf_token"[^>]*value="([^"]+)"', r[2])[1]}, {"Cookie": cookie, "Origin": "http://127.0.0.1:8093"}, form=True)
+    need("sign in", r[0] == 302 and "login" not in {k.lower(): v for k, v in r[1].items()}.get("location", "login"), (r[:2], vm.ssh("sudo docker logs raitaro-kimai-web-1 2>&1 | grep -iE 'user|error|password' | tail; sudo docker exec raitaro-kimai-web-1 /opt/kimai/bin/console kimai:user:list 2>&1", check=False)[:450]))
+def ghostfolio(g, p):
+    r = g("/api/v1/user", {}); need("first account", r[0] == 201 and "ADMIN" in r[2], r); a = {"Authorization": "Bearer " + json.loads(r[2])["authToken"]}
+    r = g("/api/v1/symbol/lookup?query=apple", headers=a); need("finds a share", "AAPL" in r[2], r)
+
+
+def http_cookies(g, path):
+    """All cookies of an answer; the dict of http_ keeps one of each header."""
+    g(path); return [v for k, v in ALL if k.lower() == "set-cookie"]
+
+
+def key(id): return re.search("<ApiKey>(.+?)<", vm.ssh(f"sudo docker exec raitaro-{id}-web-1 cat /config/config.xml"))[1]
+def radarr(g, p, id="radarr", what="movie", folder="Films"):
+    a = {"X-Api-Key": key(id)}; r = g("/api/v3/system/status", headers=a); need("api", r[0] == 200, r)
+    vm.ssh(f"sudo mkdir -p /data/files/{folder} && sudo chown 1000:1000 /data/files/{folder}")
+    r = g("/api/v3/rootfolder", {"path": f"/files/{folder}"}, a); need("a folder of the shared files", r[0] == 201, r)
+    r = g(f"/api/v3/{'movie' if what == 'movie' else 'series'}/lookup?term={'inception' if what == 'movie' else 'firefly'}", headers=a); need("finds something on the internet", r[0] == 200 and "title" in r[2], r)
+def sonarr(g, p): radarr(g, p, "sonarr", "series", "Series")
+def prowlarr(g, p):
+    a = {"X-Api-Key": key("prowlarr")}; r = g("/api/v1/system/status", headers=a); need("api", r[0] == 200, r)
+    wait("the list of search places comes from the internet", lambda: g("/api/v1/indexer/schema", headers=a)[2].count("\"indexerUrls\"") > 100, 120)
+def seerr(g, p): r = g("/api/v1/settings/public"); need("api", r[0] == 200 and '"initialized":false' in r[2], r)
+
+
+def add(id):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w") as t: t.add(STORE / id, id)
+    subprocess.run(["ssh", "-i", str(vm.key), "-p", str(vm.ssh_port), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+                    "raitaro@127.0.0.1", "sudo raitaro app add -"], input=buf.getvalue(), check=True, capture_output=True)
+
+
+def media():
+    """The apps with "media" find each other, and nothing else."""
+    global passed
+    ports = {"transmission": 9091, "jellyfin": 8096, "radarr": 7878, "sonarr": 8989, "prowlarr": 9696, "seerr": 5055, "memos": 5230}
+    for id in ports: add(id); app(f"install {id}")
+    tunnel = subprocess.Popen(["ssh", "-N", "-i", str(vm.key), "-p", str(vm.ssh_port), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"]
+                              + [x for p in ports.values() for x in ("-L", f"{p}:127.0.0.1:{p}")] + ["raitaro@127.0.0.1"])
+    try:
+        for id, port in ports.items(): wait(f"{id} answers", lambda: http_(port)[0] in (200, 301, 302, 303, 307, 308, 401, 403), 300)
+        fields = lambda **k: [{"name": a, "value": b} for a, b in k.items()]
+        keys = {id: key(id) for id in ("radarr", "sonarr", "prowlarr")}
+        for id, cat in (("radarr", "movieCategory"), ("sonarr", "tvCategory")):
+            body = {"enable": True, "protocol": "torrent", "priority": 1, "name": "Transmission", "implementation": "Transmission", "configContract": "TransmissionSettings", "tags": [],
+                    "fields": fields(host="transmission", port=9091, useSsl=False, urlBase="/transmission/", username="admin", password=secret("transmission"), **{cat: id})}
+            r = http_(ports[id], "/api/v3/downloadclient", body, {"X-Api-Key": keys[id]}); need(f"{id} takes Transmission", r[0] == 201, r)
+            r = http_(ports["prowlarr"], "/api/v1/applications", {"name": id, "syncLevel": "fullSync", "implementation": id.title(), "configContract": id.title() + "Settings", "tags": [],
+                      "fields": fields(prowlarrUrl="http://prowlarr:9696", baseUrl=f"http://{id}:{ports[id]}", apiKey=keys[id], syncCategories=[2000] if id == "radarr" else [5000])}, {"X-Api-Key": keys["prowlarr"]})
+            need(f"Prowlarr takes {id}", r[0] == 201, r)
+            r = http_(ports[id], "/api/v3/health", headers={"X-Api-Key": keys[id]}); need(f"{id} does not complain about Transmission", "Transmission" not in r[2], r)
+        wait("jellyfin is ready", lambda: http_(8096, "/Startup/User")[0] == 200, 120)
+        http_(8096, "/Startup/Configuration", {"UICulture": "en-US", "MetadataCountryCode": "US", "PreferredMetadataLanguage": "en"})
+        r = http_(8096, "/Startup/User", {"Name": "tester", "Password": "test1234"}); need("jellyfin's first account", r[0] == 204, r)
+        need("jellyfin is set up", http_(8096, "/Startup/Complete", {})[0] == 204)
+        r = http_(5055, "/api/v1/auth/jellyfin", {"username": "tester", "password": "test1234", "hostname": "jellyfin", "port": 8096, "useSsl": False, "urlBase": "", "serverType": 2, "email": "a@example.com"})
+        need("Seerr signs in with Jellyfin", r[0] == 200, r); cookie = {"Cookie": {k.lower(): v for k, v in r[1].items()}["set-cookie"].split(";")[0]}
+        r = http_(5055, "/api/v1/settings/radarr/test", {"hostname": "radarr", "port": 7878, "apiKey": keys["radarr"], "useSsl": False}, cookie); need("Seerr reaches Radarr", r[0] == 200 and "profiles" in r[2], r)
+        r = http_(5055, "/api/v1/discover/trending", headers=cookie); need("Seerr finds films on the internet", r[0] == 200 and "title" in r[2], r)
+        # and nothing else: another app, the node on any of its addresses, the ways the others have
+        inside = lambda box, to: vm.ssh(f"sudo docker exec raitaro-{box}-web-1 sh -c 'curl --noproxy \"*\" -sk -m 4 -o /dev/null -w %{{http_code}} {to} || true'", check=False).strip()
+        need("this way of asking works", inside("radarr", "http://transmission:9091/") in ("401", "301"), inside("radarr", "http://transmission:9091/"))
+        net = lambda id: vm.ssh("sudo docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}={{$v.IPAddress}} {{end}}' raitaro-%s-web-1" % id).split()
+        memos = next(x.split("=")[1] for x in net("memos")); need("a stranger is not in the network", "raitaro-media" not in str(net("memos")))
+        own = next(x.split("=")[1] for x in net("transmission") if not x.startswith("raitaro-media"))
+        for to in (f"http://{memos}:5230/", f"http://{own}:9091/", "http://10.214.0.1:7878/", "http://10.214.0.1:3128/", "https://10.214.0.1/", "http://10.214.0.1:22/", "https://10.0.2.15/", "http://1.1.1.1/"):
+            need(f"radarr does not reach {to}", inside("radarr", to) == "000", inside("radarr", to))
+        need("memos does not reach the media apps", vm.ssh(f"sudo docker exec raitaro-memos-web-1 sh -c 'wget -T 4 -qO- http://{next(x.split('=')[1] for x in net('radarr') if x.startswith('raitaro-media'))}:7878/ping || echo no'", check=False).strip().endswith("no"))
+        app("remove transmission"); wait("radarr goes on without it", lambda: http_(7878, "/ping")[0] == 200, 30)
+        vm.ssh("sudo reboot", check=False); time.sleep(15); vm.wait_ssh()
+        global last; last = ""
+        def again():
+            global last; last = {to: inside("radarr", to) for to in ("http://sonarr:8989/ping", "http://prowlarr:9696/ping", "http://seerr:5055/api/v1/status", "http://jellyfin:8096/health")}
+            return last["http://prowlarr:9696/ping"] == "200" and last["http://jellyfin:8096/health"] == "200"
+        try: wait("they find each other after a restart of the node", again, 200)
+        except TimeoutError: need("they find each other after a restart of the node", False, (last, vm.ssh("sudo docker ps -a --format '{{.Names}} {{.Status}}'; sudo docker network ls; ip -br a | grep rta; sudo docker inspect -f '{{json .NetworkSettings.Networks}}' raitaro-radarr-web-1 | cut -c1-900", check=False)))
+        passed += 1; print(f"ok   {time.time() - began:5.0f}s the media apps find each other and nothing else", flush=True)
+    finally:
+        tunnel.kill()
 
 NEW = ["artcraft", "openclaw", "transmission", "paperless", "stirling-pdf", "audiobookshelf", "navidrome", "actual", "searxng", "n8n", "memos",
-       "karakeep", "mealie", "syncthing", "it-tools", "freshrss", "changedetection", "ntfy", "romm", "forgejo", "trilium", "metube"]
+       "karakeep", "mealie", "syncthing", "it-tools", "freshrss", "changedetection", "ntfy", "romm", "forgejo", "trilium", "metube", "komga", "homebox", "wallos", "firefly-iii", "linkwarden", "bookstack",
+       "vikunja", "excalidraw", "grafana", "convertx", "kimai", "ghostfolio", "radarr", "sonarr", "prowlarr", "seerr", "media"]  # media last: it leaves them installed
 
 
 def try_app(id):
     global passed
     yml = (STORE / id / "app.yml").read_text()
     port, tls = int(re.search(r"\{ port: (\d+)", yml)[1]), "https: true" in yml
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w") as t: t.add(STORE / id, id)
-    subprocess.run(["ssh", "-i", str(vm.key), "-p", str(vm.ssh_port), "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
-                    "raitaro@127.0.0.1", "sudo raitaro app add -"], input=buf.getvalue(), check=True, capture_output=True)
+    add(id)
     start = time.time()
     app(f"install {id}")
     pulled = time.time() - start
@@ -148,7 +268,7 @@ vm.start(); vm.wait_ssh()
 vm.ssh("raitaro setup --chain prune --network regtest --name node")
 wait("wallet", lambda: json.loads(vm.ssh("raitaro status --json", timeout=20))["lightning"]["state"] == "no-wallet", 180)
 for id in only or NEW:
-    try: try_app(id)
+    try: media() if id == "media" else try_app(id)
     except Exception as e: failed.append(id); print(f"FAIL {time.time() - began:5.0f}s {id}: {e}", flush=True)
 vm.stop()
 print(f"{passed} apps passed, failed: {failed or 'none'}")

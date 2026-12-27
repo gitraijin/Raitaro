@@ -1,0 +1,47 @@
+services:
+  web:
+    image: docker.io/kimai/kimai2:apache-2.57.0@sha256:efa66c5eadf948b94d8031e9436feae491d90b2ceaa3d5e45e4d7c1a59dd8c38
+    stop_grace_period: 1m
+    environment:
+      ADMINMAIL: admin@example.com
+      SECRET: ${RAITARO_SECRET}
+      APP_SECRET: ${RAITARO_SECRET}
+      DATABASE_URL: mysql://kimai:${RAITARO_SECRET}@db/kimai?charset=utf8mb4&serverVersion=11.8.0-MariaDB
+      USER_ID: "1000"
+      GROUP_ID: "1000"
+    volumes:
+      - ./data:/opt/kimai/var/data
+      - ./plugins:/opt/kimai/var/plugins
+    # Kimai refuses passwords of more than 60 letters when it makes an account, but signs in with
+    # them. So the account starts with half of it and gets the whole one as soon as it is there.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        export ADMINPASS=$$(printf %.32s $$SECRET)
+        php -r '
+          for ($$i = 0; $$i < 300; $$i++, sleep(2)) try {
+            $$db = new PDO("mysql:host=db;dbname=kimai", "kimai", getenv("SECRET"));
+            $$old = $$db->query("SELECT password FROM kimai2_users WHERE username = 0x61646d696e")->fetchColumn();
+            if (!$$old) continue;
+            if (password_verify(getenv("ADMINPASS"), $$old))
+              $$db->prepare("UPDATE kimai2_users SET password = ? WHERE username = ?")->execute([password_hash(getenv("SECRET"), PASSWORD_BCRYPT), "admin"]);
+            exit;
+          } catch (Exception $$e) {}' &
+        exec /entrypoint.sh
+    depends_on:
+      db: { condition: service_healthy }
+  db:
+    image: docker.io/library/mariadb:11.8.10@sha256:2b25eed044d8a905fc485627cd479a424b44561ae5f5a39b63cc3e89edbb20d8
+    stop_grace_period: 1m
+    environment:
+      MARIADB_DATABASE: kimai
+      MARIADB_USER: kimai
+      MARIADB_PASSWORD: ${RAITARO_SECRET}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_AUTO_UPGRADE: "1"
+    volumes:
+      - ./db:/var/lib/mysql
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 5s
+      retries: 60

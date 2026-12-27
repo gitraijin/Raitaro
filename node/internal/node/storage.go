@@ -318,18 +318,27 @@ func (n *Node) localStorage() api.Storage {
 }
 
 func readStorageJob() *api.StorageJob {
-	data, err := os.ReadFile(storageStatus)
-	if err != nil {
-		return nil
+	return jobIn(storageStatus, func() bool { return exec.Command("systemctl", "is-active", "--quiet", storageUnit).Run() == nil })
+}
+
+func jobIn(path string, running func() bool) *api.StorageJob {
+	read := func() *api.StorageJob {
+		data, err := os.ReadFile(path)
+		var j api.StorageJob
+		if err != nil || json.Unmarshal(data, &j) != nil {
+			return nil
+		}
+		return &j
 	}
-	var j api.StorageJob
-	if json.Unmarshal(data, &j) != nil {
-		return nil
+	open := func(j *api.StorageJob) bool { return j != nil && j.Error == "" && j.Phase != "ready" }
+	j := read()
+	if open(j) && !running() {
+		// It may have come to its end since the file was read.
+		if j = read(); open(j) {
+			j.Error = "it was interrupted"
+		}
 	}
-	if j.Error == "" && j.Phase != "ready" && exec.Command("systemctl", "is-active", "--quiet", storageUnit).Run() != nil {
-		j.Error = "it was interrupted"
-	}
-	return &j
+	return j
 }
 
 // checkStorage looks at what somebody asked for before anything is touched.

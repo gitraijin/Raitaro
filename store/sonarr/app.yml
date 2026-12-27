@@ -1,0 +1,11 @@
+id: sonarr
+name: Sonarr
+version: 4.0.19
+author: Sonarr
+description: Keeps your collection of series, looks for new episodes and hands them to Transmission. Add Transmission with the host "transmission" and choose a folder under /files. The first one to open it sets the password.
+needs: [internet, files, media]
+knows: [transmission, prowlarr, jellyfin]
+cluster: follow
+open: http://{host}:8989/
+ports:
+  - { port: 8989, name: web, access: [lan, tailnet], to: "web:8989" }

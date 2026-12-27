@@ -6,7 +6,8 @@
 # with a channel into a new node (raitaro wallet import). "cluster-apps" is
 # the cluster again, with apps that move, "cluster-five" one of five machines. "storage" moves the data onto a RAID.
 # "upgrade FROM TO" takes a node in use to another version and back, "store-apps FROM TO"
-# a few apps of the store, "store-new [APP...]" installs and uses the ones of the store one by one.
+# a few apps of the store, "store-new [APP...]" installs and uses the ones of the store one by one,
+# "store-media FROM TO" takes Transmission and Jellyfin into the network of the media apps.
 set -euo pipefail
 cd "$(dirname "$0")"
 # The tests must see which signing key they expect: the release certificate
@@ -27,6 +28,10 @@ fi
 if [[ ${1:-} == store-apps ]]; then
   exec podman run --rm --privileged --security-opt label=disable -v "$PWD/..:/work" \
     raitaro-builder python3 /work/image/test/storeapps.py "${2:?from version}" "${3:?to version}"
+fi
+if [[ ${1:-} == store-media ]]; then
+  exec podman run --rm --privileged --security-opt label=disable -v "$PWD/..:/work" \
+    raitaro-builder python3 /work/image/test/mediaup.py "${2:?from version}" "${3:?to version}"
 fi
 if [[ ${1:-} == store-new ]]; then
   # Every app of the store/ of this checkout (or those named) on the test image that is in out/.

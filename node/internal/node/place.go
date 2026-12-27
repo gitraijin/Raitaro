@@ -610,14 +610,14 @@ func (n *Node) takeAlong(ctx context.Context, c *Cluster, p *placement, kind, mo
 	return nil
 }
 
-// filesApps are the other apps that use the shared files. Those are one folder,
-// so the apps live in one place.
+// filesApps are the other apps that use the shared files or talk to each other
+// (media). That is one folder and one network, so the apps live in one place.
 func filesApps(places map[string]placement, a api.App) (out []string) {
-	if !usesFilesNeeds(a.Needs) {
+	if !usesFilesNeeds(a.Needs) && !slices.Contains(a.Needs, "media") {
 		return nil
 	}
 	for _, id := range sortedKeys(places) {
-		if id != a.ID && places[id].Mode != modeGone && usesFiles(id) {
+		if id != a.ID && places[id].Mode != modeGone && (usesFiles(id) || usesMedia(id)) {
 			out = append(out, id)
 		}
 	}
