@@ -1,8 +1,12 @@
 'use strict'
-// The installation frontend in the languages raijinhub.com offers:
-// de en es fr it ja pt ru zh. The selector shows native names (below);
-// the browser language picks the default.
-const LANG_NAMES = { de: 'Deutsch', en: 'English', es: 'Español', fr: 'Français', it: 'Italiano', ja: '日本語', pt: 'Português', ru: 'Русский', zh: '中文' }
+// The installation frontend. The selector shows native names (below); the
+// browser language picks the default. Nine languages are here and in
+// i18n-desk.js, the others in lang/ (lang.js loads them).
+const LANG_NAMES = {
+  id: 'Bahasa Indonesia', cs: 'Čeština', de: 'Deutsch', en: 'English', es: 'Español', fr: 'Français', hr: 'Hrvatski', it: 'Italiano',
+  nl: 'Nederlands', pl: 'Polski', pt: 'Português', sv: 'Svenska', vi: 'Tiếng Việt', tr: 'Türkçe', el: 'Ελληνικά', ru: 'Русский',
+  uk: 'Українська', hi: 'हिन्दी', ja: '日本語', ko: '한국어', zh: '中文',
+}
 const I18N = {
   en: {
     'pair.title': 'Connect to your node',

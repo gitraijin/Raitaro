@@ -50,6 +50,11 @@ func TestAppGate(t *testing.T) {
 	if w := get("/_gate/"); w.Code != 200 || !strings.Contains(w.Body.String(), "gate.js") {
 		t.Fatal(w.Code, "no page at the gate")
 	}
+	for _, f := range []string{"lang.js", "lang/hr.js", "fonts/space-grotesk-vietnamese-400-normal.woff2"} {
+		if w := get("/_gate/" + f); w.Code != 200 {
+			t.Errorf("%s: %d", f, w.Code)
+		}
+	}
 	if w := get("/_gate/desk.js"); w.Code != 404 {
 		t.Fatal("the gate serves more than it needs")
 	}

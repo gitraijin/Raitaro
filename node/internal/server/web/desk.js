@@ -294,8 +294,8 @@ function ask(title, note, ok, input, danger) {
 // --- the app store ---------------------------------------------------------------
 const SHELVES = [['pay', ['btcpay', 'nwc']], ['wallet', ['mempool', 'fulcrum', 'blindbit']], ['node', ['thunderhub', 'lndg', 'public-pool', 'monitoring', 'uptime-kuma', 'tailscale', 'backup-server']],
   ['home', ['immich', 'nextcloud', 'files', 'shares', 'syncthing', 'paperless', 'stirling-pdf', 'vaultwarden', 'home-assistant', 'pihole', 'actual', 'mealie', 'memos', 'trilium', 'karakeep', 'linkwarden', 'freshrss', 'firefly-iii', 'wallos', 'ghostfolio', 'homebox', 'vikunja', 'bookstack']],
-  ['media', ['artcraft', 'jellyfin', 'audiobookshelf', 'navidrome', 'komga', 'romm', 'transmission', 'metube', 'seerr', 'radarr', 'sonarr', 'prowlarr']],
-  ['tools', ['n8n', 'grafana', 'kimai', 'excalidraw', 'convertx', 'searxng', 'forgejo', 'ntfy', 'changedetection', 'it-tools']], ['ai', ['ollama', 'opencode', 'hermes', 'openclaw']]]
+  ['media', ['artcraft', 'jellyfin', 'audiobookshelf', 'navidrome', 'komga', 'buchlover', 'romm', 'transmission', 'metube', 'seerr', 'radarr', 'sonarr', 'prowlarr']],
+  ['tools', ['n8n', 'grafana', 'kimai', 'openwerkstatt', 'excalidraw', 'convertx', 'searxng', 'forgejo', 'ntfy', 'changedetection', 'it-tools']], ['ai', ['ollama', 'opencode', 'hermes', 'openclaw']]]
 const tagline = a => I18N.en['app.' + a.id] ? t('app.' + a.id) : a.description
 
 async function appAction(a, action, more) {
@@ -501,7 +501,7 @@ function loginGroup(a) {
 }
 
 // What to know before and after installing one of these.
-const NOTES = [[['immich', 'jellyfin', 'audiobookshelf', 'navidrome', 'actual', 'n8n', 'memos', 'karakeep', 'romm', 'forgejo', 'trilium', 'radarr', 'sonarr', 'prowlarr', 'seerr', 'komga', 'homebox', 'wallos', 'firefly-iii', 'linkwarden', 'convertx', 'ghostfolio'], 'note.first'], [['pihole'], 'note.dns'], [['files', 'immich', 'jellyfin', 'artcraft', 'paperless', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube', 'syncthing', 'komga', 'radarr', 'sonarr'], 'note.files'], [['ollama'], 'note.ollama']]
+const NOTES = [[['immich', 'jellyfin', 'audiobookshelf', 'navidrome', 'actual', 'n8n', 'memos', 'karakeep', 'romm', 'forgejo', 'trilium', 'radarr', 'sonarr', 'prowlarr', 'seerr', 'komga', 'homebox', 'wallos', 'firefly-iii', 'linkwarden', 'convertx', 'ghostfolio'], 'note.first'], [['pihole'], 'note.dns'], [['files', 'immich', 'jellyfin', 'artcraft', 'paperless', 'audiobookshelf', 'navidrome', 'romm', 'transmission', 'metube', 'syncthing', 'komga', 'buchlover', 'radarr', 'sonarr'], 'note.files'], [['ollama'], 'note.ollama']]
 
 function appWindow(a) {
   // An app that asks for something has its button below the questions.

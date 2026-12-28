@@ -1,0 +1,11 @@
+id: openwerkstatt
+name: OpenWerkstatt
+version: 3.1.0
+author: TherapyCenter
+description: Invoices, orders, appointments and a cash register for car workshops, with the tax rules of eleven countries. It takes over the data of KFZ-Faktura. It reaches your home network, for card terminals and mail servers.
+needs: [network]
+cluster: follow
+login: admin
+open: http://{host}:3700/
+ports:
+  - { port: 3700, name: web, access: [lan, tailnet], to: "web:3700" }

@@ -4,14 +4,8 @@ const sections = ['pair', 'setup', 'recovery', 'seed'] // the way in; then 'desk
 let current, timer
 
 // --- i18n: the installation frontend in every language raijinhub.com offers.
-// The choice is remembered; the browser language is only the default.
+// The choice is remembered; the browser language is only the default (lang.js).
 const langSel = $('lang')
-function detectLang() {
-  const saved = localStorage.getItem('raitaro-lang')
-  if (saved && I18N[saved]) return saved
-  const nav = (navigator.language || 'en').slice(0, 2).toLowerCase()
-  return I18N[nav] ? nav : 'en'
-}
 let lang = detectLang()
 function t(key, vars) {
   const text = (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key
@@ -28,9 +22,13 @@ for (const code of Object.keys(LANG_NAMES)) {
   o.textContent = LANG_NAMES[code]
   langSel.append(o)
 }
-function setLang(code) {
-  lang = code
-  localStorage.setItem('raitaro-lang', lang)
+let nextLang
+async function setLang(code) {
+  nextLang = code
+  const ok = await loadLang(code).then(() => true, () => false)
+  if (nextLang !== code) return // another choice since
+  if (ok) localStorage.setItem('raitaro-lang', lang = code)
+  else say(t('err.offline'))
   applyLang()
   if (current === 'desk') renderDesk()
 }

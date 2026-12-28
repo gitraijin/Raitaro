@@ -1,0 +1,37 @@
+services:
+  web:
+    image: ghcr.io/therapycenter/openwerkstatt:3.1.0@sha256:915a45886968fcff83a365ab3720b0c5aeac0cd1b3b6a331b18b67db81681ac3
+    user: "1000:1000"
+    mem_limit: 2g
+    stop_grace_period: 1m
+    environment:
+      SECRET: ${RAITARO_SECRET}
+      OPENWERKSTATT_UPDATE_CHECK: "0"
+    volumes:
+      - ./data:/data
+    # OpenWerkstatt lets everybody in until somebody switches the sign-in on. So every company
+    # starts with it, also one that is added, restored or imported later. Whoever switches it off
+    # in the settings keeps it off.
+    entrypoint: [sh, -c]
+    command:
+      - |
+        cat > /tmp/login.js <<'END'
+        const dbm = require('/app/server/db'), crypto = require('crypto')
+        const open = dbm.get, seen = new WeakSet()
+        dbm.get = () => {
+          const d = open()
+          if (seen.has(d)) return d
+          seen.add(d)
+          const L = require('/app/server/lib')
+          if (L.sw('raitaro.login')) return d
+          const salt = crypto.randomBytes(16).toString('hex')
+          const hash = 'scrypt$$' + salt + '$$' + crypto.scryptSync(process.env.SECRET, salt, 32).toString('hex')
+          const old = d.prepare("SELECT BENUTZERID id FROM BENUTZER WHERE LOWER(BENUTZER) = 'admin'").get()
+          if (old) d.prepare('UPDATE BENUTZER SET PASSWORT = ?, LOGINBENUTZEN = 1 WHERE BENUTZERID = ?').run(hash, old.id)
+          else d.prepare("INSERT INTO BENUTZER (NAME, BENUTZER, PASSWORT, LOGINBENUTZEN) VALUES ('Admin', 'admin', ?, 1)").run(hash)
+          L.setOpt('Anmeldung', '1')
+          L.setSw('raitaro.login', '1')
+          return d
+        }
+        END
+        exec node -r /tmp/login.js server/index.js

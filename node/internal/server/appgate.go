@@ -141,7 +141,7 @@ func (s *Server) gatekeeper(id, name string, level func() string, free func(*htt
 		panic(err)
 	}
 	served := http.FileServerFS(files)
-	for _, f := range []string{"style.css", "favicon.svg", "i18n.js", "i18n-desk.js", "fonts/", "wall/", "gate/"} {
+	for _, f := range []string{"style.css", "favicon.svg", "i18n.js", "i18n-desk.js", "lang.js", "lang/", "fonts/", "wall/", "gate/"} {
 		mux.Handle("GET /"+f, served)
 	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) { http.ServeFileFS(w, r, files, "gate/page.html") })

@@ -165,12 +165,14 @@ closes security holes may be younger.
 | `transmission`, `metube` | torrents, videos from the web | Into `Downloads` and `Videos` of the shared files. Transmission has `network`: torrents do not go through a proxy |
 | `radarr`, `sonarr`, `prowlarr`, `seerr` | films, series, where to search, wishes | They reach each other, Transmission and Jellyfin by their ids (`media`): `transmission` port 9091 with its user and password, `http://radarr:7878`, `http://sonarr:8989`, `http://prowlarr:9696`, `jellyfin` port 8096. Films and downloads are both under `/files`, so a finished one is linked, not copied |
 | `komga` | comics and e-books | It reads the shared files |
+| `buchlover` | a book collection | It has no sign-in of its own; the package asks for `admin` and the password before every request. Books come by ISBN, or from a Buchliebhaber folder or backup in the shared files (`/ebooks`) |
 | `paperless`, `stirling-pdf` | documents, PDFs | Paperless takes in what lands in `Scans` of the shared files |
 | `syncthing` | the same folders on all devices | `network`; only TCP 22000 reaches it from outside, it finds the rest by itself |
 | `actual`, `mealie`, `memos`, `trilium`, `karakeep`, `freshrss` | budget, recipes, notes, bookmarks, news | Actual and Karakeep over HTTPS |
 | `n8n`, `forgejo`, `searxng`, `ntfy`, `changedetection`, `it-tools` | workflows, git, search, messages, watching pages, small tools | SearXNG gets the proxy written into its settings, it does not look for one. git over ssh is on port 2223 |
 | `linkwarden`, `vikunja`, `bookstack`, `homebox` | bookmarks, tasks, a wiki, belongings | BookStack starts with a known password that has to be changed, its page says so. Anybody who opens Vikunja can make an account |
 | `firefly-iii`, `wallos`, `ghostfolio`, `kimai` | money, subscriptions, shares, working hours | |
+| `openwerkstatt` | invoices and a cash register for car workshops | It has no sign-in of its own at first; the package switches it on for every company, with `admin`. `network` for card terminals and mail servers |
 | `grafana`, `excalidraw`, `convertx` | charts, sketches, converting files | A source of Grafana at home has to be allowed first (`raitaro app allow`) |
 | `ollama` | language models, with Open WebUI | On the processor, or on an Intel, AMD or NVIDIA card. Its API is on port 11435 |
 | `vaultwarden` | passwords | HTTPS; phones want a name and a real certificate |
@@ -185,7 +187,8 @@ on the test image in `image/out`, uses it, restarts it and shows how much memory
 **From somebody else.** People send apps as pull requests to the public repository, see
 [CONTRIBUTING.md](../CONTRIBUTING.md); `scripts/check-store.sh` runs there by itself. Before the merge:
 read the package, look at the images and why it needs what it needs, try it with `store-new`. After it: a shelf
-in `SHELVES` and, if it wants one, a translated line (`desk.js`, `i18n-desk.js`).
+in `SHELVES` and, if it wants one, a translated line (`desk.js`, `i18n-desk.js` and
+every file of `lang/`; `webdev/preview.mjs` names what is missing).
 
 ## A store of your own
 

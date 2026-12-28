@@ -2,8 +2,8 @@
 // The door of an app, on the port of the app itself (server/appgate.go). Whoever
 // gets in is sent on to where they wanted to go.
 const $ = id => document.getElementById(id)
-const nav = (navigator.language || 'en').slice(0, 2).toLowerCase(), lang = I18N[nav] ? nav : 'en'
-const t = (key, vars) => (I18N[lang][key] || I18N.en[key] || key).replace(/\{(\w+)\}/g, (m, k) => vars?.[k] ?? m)
+const lang = detectLang()
+const t = (key, vars) => (I18N[lang]?.[key] || I18N.en[key] || key).replace(/\{(\w+)\}/g, (m, k) => vars?.[k] ?? m)
 document.documentElement.lang = lang
 
 // Only a place of this app, never another site.

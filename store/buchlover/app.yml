@@ -1,0 +1,11 @@
+id: buchlover
+name: Buchlover
+version: 1.3.0
+author: TherapyCenter
+description: Your books with covers, loans, wishes and notes, found by their ISBN. It takes over the databases of the program Buchliebhaber and reads e-books in the browser. The shared files are in /ebooks, for reading only.
+needs: [internet, files]
+cluster: follow
+login: admin
+open: http://{host}:8765/
+ports:
+  - { port: 8765, name: web, access: [lan, tailnet], to: "web:8765" }

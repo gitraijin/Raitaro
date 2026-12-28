@@ -149,6 +149,28 @@ def kimai(g, p):
     cookie = "; ".join(x.split(";")[0] for x in http_cookies(g, "/en/login")); r = g("/en/login", headers={"Cookie": cookie})
     r = g("/en/login_check", {"_username": "admin", "_password": p, "_csrf_token": re.search(r'name="_csrf_token"[^>]*value="([^"]+)"', r[2])[1]}, {"Cookie": cookie, "Origin": "http://127.0.0.1:8093"}, form=True)
     need("sign in", r[0] == 302 and "login" not in {k.lower(): v for k, v in r[1].items()}.get("location", "login"), (r[:2], vm.ssh("sudo docker logs raitaro-kimai-web-1 2>&1 | grep -iE 'user|error|password' | tail; sudo docker exec raitaro-kimai-web-1 /opt/kimai/bin/console kimai:user:list 2>&1", check=False)[:450]))
+def openwerkstatt(g, p):
+    need("closed without the password", g("/api/list/kunden")[0] == 401, g("/api/list/kunden")); need("a wrong one is refused", g("/api/login", {"user": "admin", "pass": "wrong"})[0] == 401)
+    def sign_in(more=""):
+        r = g("/api/login", {"user": "admin", "pass": p}, {"Cookie": more} if more else None); need("sign in", r[0] == 200, r)
+        return {"Cookie": r[1]["Set-Cookie"].split(";")[0] + ("; " + more if more else "")}
+    a = sign_in(); r = g("/api/rec/kunden", {"NAME": "Store test"}, a); need("a customer", r[0] == 200 and "Store test" in r[2], r)
+    r = g("/api/mandanten", {"name": "Second"}, a); need("a second company", r[0] == 200, r)
+    two = "sw_mandant=2"; r = g("/api/session", headers={"Cookie": two}); need("it is closed, too", '"loginRequired":true' in r[2] and '"mandant":2' in r[2], r)
+    need("closed without the password", g("/api/list/kunden", headers={"Cookie": two})[0] == 401); need("and opens with it", g("/api/list/kunden", headers=sign_in(two))[0] == 200)
+    r = g("/api/sicherung", headers=a); need("a backup", r[0] == 200 and len(r[2]) > 1000, r[:2])
+    vm.ssh("sudo docker restart raitaro-openwerkstatt-web-1"); wait("back again", lambda: g("/api/session")[0] == 200, 60)
+    need("a restart keeps it closed", g("/api/list/kunden")[0] == 401); need("and the customer", "Store test" in g("/api/list/kunden", headers=sign_in())[2])
+def buchlover(g, p):
+    a = basic("admin", p); need("closed without the password", g("/")[0] == 401 and g("/api/books")[0] == 401 and g("/api/books", {"title": "x"})[0] == 401, g("/"))
+    need("a wrong one is refused", g("/api/meta", headers=basic("admin", "wrong"))[0] == 401); need("the page", "Buchlover" in g("/", headers=a)[2])
+    r = g("/api/books", {"title": "Store test"}, a); need("a book", r[0] == 200, r)
+    m = json.loads(g("/api/meta", headers=a)[2]); need("it does not ask for updates", m["total"] == 1 and m["settings"]["update_check"] == "Nein", m["settings"])
+    r = g("/api/lookup?q=9780141439518", headers=a); need("finds a book on the internet", r[0] == 200 and "Austen" in r[2], r)
+    r = g("/api/fs?path=/ebooks", headers=a); need("sees the shared files", r[0] == 200, r)
+    r = g("/api/backup", {}, a); need("a backup", r[0] == 200 and "/data/backup" in r[2], r)
+    vm.ssh("sudo docker restart raitaro-buchlover-web-1"); wait("back again", lambda: g("/")[0] == 401, 60)
+    need("a restart keeps the book", "Store test" in g("/api/books", headers=a)[2]); wait("healthy", lambda: "healthy" in vm.ssh("sudo docker inspect -f '{{.State.Health.Status}}' raitaro-buchlover-web-1").split(), 90)
 def ghostfolio(g, p):
     r = g("/api/v1/user", {}); need("first account", r[0] == 201 and "ADMIN" in r[2], r); a = {"Authorization": "Bearer " + json.loads(r[2])["authToken"]}
     r = g("/api/v1/symbol/lookup?query=apple", headers=a); need("finds a share", "AAPL" in r[2], r)
@@ -229,7 +251,7 @@ def media():
 
 NEW = ["artcraft", "openclaw", "transmission", "paperless", "stirling-pdf", "audiobookshelf", "navidrome", "actual", "searxng", "n8n", "memos",
        "karakeep", "mealie", "syncthing", "it-tools", "freshrss", "changedetection", "ntfy", "romm", "forgejo", "trilium", "metube", "komga", "homebox", "wallos", "firefly-iii", "linkwarden", "bookstack",
-       "vikunja", "excalidraw", "grafana", "convertx", "kimai", "ghostfolio", "radarr", "sonarr", "prowlarr", "seerr", "media"]  # media last: it leaves them installed
+       "vikunja", "excalidraw", "grafana", "convertx", "kimai", "openwerkstatt", "buchlover", "ghostfolio", "radarr", "sonarr", "prowlarr", "seerr", "media"]  # media last: it leaves them installed
 
 
 def try_app(id):

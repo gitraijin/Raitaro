@@ -18,10 +18,13 @@ const web = join(root, 'node/internal/server/web')
 // Every text in every language, and every key the scripts use.
 function check() {
   const read = f => readFileSync(join(web, f), 'utf8')
-  const texts = new Function(read('i18n.js') + '\n;' + read('i18n-desk.js') + '\n;return { I18N, DESK, DESK_LANGS }')()
+  const more = readdirSync(join(web, 'lang')).map(f => read('lang/' + f))
+  const texts = new Function([read('i18n.js'), read('i18n-desk.js'), ...more, 'return { I18N, DESK, DESK_LANGS, LANG_NAMES }'].join('\n;'))()
   const bad = [], vars = s => (s.match(/\{\w+\}/g) || []).sort().join()
   for (const [key, list] of Object.entries(texts.DESK)) if (list.length !== texts.DESK_LANGS.length) bad.push(`${key}: ${list.length} languages`)
+  if (Object.keys(texts.LANG_NAMES).sort().join() !== Object.keys(texts.I18N).sort().join()) bad.push('the languages of LANG_NAMES and of the texts differ')
   for (const [l, all] of Object.entries(texts.I18N)) {
+    for (const key of Object.keys(all)) if (!texts.I18N.en[key]) bad.push(`${l}: ${key} is not used any more`)
     for (const [key, en] of Object.entries(texts.I18N.en)) {
       if (!all[key]) bad.push(`${l}: ${key} is missing`)
       else if (vars(all[key]) !== vars(en)) bad.push(`${l}: ${key} has other {variables}`)

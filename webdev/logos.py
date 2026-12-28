@@ -102,6 +102,8 @@ STORE = {
     "grafana": tile("#fff", logo("grafana", 70), "#000"),
     "convertx": tile("#fff", logo("convertx", 74), "#000"),
     "kimai": tile("#fff", logo("kimai", 72), "#000"),
+    "openwerkstatt": tile("#1e5aa8", logo("openwerkstatt", 100)),
+    "buchlover": tile("#fff", logo("buchlover", 84), "#000"),
     "ghostfolio": tile("#fff", logo("ghostfolio", 66), "#000"),
 }
 for id, text in APPS.items():

@@ -1,0 +1,28 @@
+services:
+  web:
+    image: ghcr.io/therapycenter/buchlover:1.3.0@sha256:2fa7822f52a6ed2fe870d1d817d436944a82a1f6d251a9e4d3a010ab931e9218
+    user: "1000:1000"
+    environment:
+      SECRET: ${RAITARO_SECRET}
+    volumes:
+      - ./data:/data
+      - files:/ebooks:ro
+    # Buchlover has no sign-in at all. So every request has to bring the password here. New
+    # versions come through the store: it does not ask GitHub, unless somebody switches that on.
+    entrypoint: [python, -c]
+    command:
+      - |
+        import base64, hmac, os, sys
+        from buchlover import db, server
+        key = b"Basic " + base64.b64encode(b"admin:" + os.environ.pop("SECRET").encode())
+        answer = server.Handler._dispatch
+        def ask(self, method):
+            if hmac.compare_digest(self.headers.get("Authorization", "").encode("utf-8", "replace"), key):
+                return answer(self, method)
+            self.close_connection = True
+            self._send(401, {"error": "Sign in"}, headers={"WWW-Authenticate": 'Basic realm="Buchlover", charset="UTF-8"'})
+        server.Handler._dispatch = ask
+        db.DEFAULT_SETTINGS["update_check"] = "Nein"
+        sys.exit(server.main([]))
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 8765), 4)"]

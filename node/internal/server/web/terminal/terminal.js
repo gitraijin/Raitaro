@@ -3,12 +3,11 @@
 // page of its own, because xterm.js needs a looser rule for styles.
 
 const $ = id => document.getElementById(id)
-const saved = localStorage.getItem('raitaro-lang')
-const lang = [saved, (navigator.language || 'en').slice(0, 2).toLowerCase()].find(l => I18N[l]) || 'en'
+const lang = detectLang()
 document.documentElement.lang = lang
 document.body.dataset.theme = localStorage.getItem('raitaro-colours') || 'storm'
 const t = (key, vars) => {
-  const text = I18N[lang][key] || I18N.en[key] || key
+  const text = I18N[lang]?.[key] || I18N.en[key] || key
   return vars ? text.replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m) : text
 }
 function h(tag, props, ...kids) {
