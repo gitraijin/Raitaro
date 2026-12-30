@@ -94,7 +94,7 @@ func (n *Node) WalletImport(ctx context.Context, dir string, oldIsOff bool) (*ap
 	// Run starts the imported lnd; its first start moves data into native
 	// SQL tables, which takes a while on a large node.
 	for deadline := time.Now().Add(30 * time.Minute); time.Now().Before(deadline); time.Sleep(5 * time.Second) {
-		if st := lightningStatus(ctx, s.Network); st.State == "ready" {
+		if st := lightningStatus(ctx, s); st.State == "ready" {
 			return &api.WalletImported{Pubkey: st.Pubkey}, nil
 		}
 	}
@@ -218,7 +218,7 @@ func (n *Node) RemoveImport(ctx context.Context, dir string) error {
 	if err := removableImport(dir, s.Network); err != nil {
 		return err
 	}
-	if st := lightningStatus(ctx, s.Network); st.State != "ready" {
+	if st := lightningStatus(ctx, s); st.State != "ready" {
 		return errors.New("lnd is not ready; remove the old folder once it runs here")
 	}
 	return os.RemoveAll(dir)

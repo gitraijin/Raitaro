@@ -43,7 +43,8 @@ func cluster(args []string) error {
 			return err
 		}
 		fmt.Printf("  On the new machine, within %d minutes:\n\n  raitaro cluster join %s --chain prune --name NAME\n\n"+
-			"  --chain is full, prune or witness. The code works once. Keep it to yourself:\n"+
+			"  --chain is full, prune or witness. A cluster on mainnet also needs\n"+
+			"  --accept-test-build: real bitcoin, small amounts. The code works once. Keep it to yourself:\n"+
 			"  whoever uses it as full or prune gets the wallet's keys.\n", int(time.Until(time.Unix(i.Expires, 0)).Round(time.Minute).Minutes()), i.Code)
 		return nil
 	case "join":
@@ -55,6 +56,7 @@ func cluster(args []string) error {
 		f.StringVar(&j.Setup.Chain, "chain", "", "full, prune or witness")
 		f.StringVar(&j.Setup.Name, "name", "", "name of this machine")
 		f.IntVar(&j.Setup.PruneGB, "prune-gb", 0, "GB of blocks a prune node keeps")
+		f.BoolVar(&j.Setup.AcceptTestBuild, "accept-test-build", false, "confirm a cluster on mainnet: real bitcoin on a test build, small amounts")
 		f.StringVar(&j.Setup.Encrypt, "encrypt", "", "disk encryption: off, tpm, tpm-pin or passphrase")
 		f.StringVar(&j.Setup.EncryptPass, "encrypt-pass", "", "passphrase for an encrypted disk")
 		f.StringVar(&j.Setup.EncryptPin, "encrypt-pin", "", "PIN for a tpm-pin encrypted disk")

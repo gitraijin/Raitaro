@@ -472,11 +472,28 @@ func (n *Node) serveRPC(ctx context.Context) error {
 		for k, v := range res.Header {
 			w.Header()[k] = v
 		}
+		if res.StatusCode != http.StatusOK { // errors are short
+			b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+			b = missingBlock(b)
+			w.Header().Set("Content-Length", strconv.Itoa(len(b)))
+			w.WriteHeader(res.StatusCode)
+			w.Write(b)
+			return
+		}
 		w.WriteHeader(res.StatusCode)
 		io.Copy(w, res.Body)
 	})}
 	context.AfterFunc(ctx, func() { s.Close() })
 	return s.Serve(l)
+}
+
+// missingBlock: after a start from a UTXO snapshot bitcoind never had the
+// blocks before it and says so in other words than for pruned ones. lnd
+// (btcwallet's isBlockPrunedErr) gets a block from other nodes only if it
+// reads exactly the second text; with the first it refuses the channel and
+// ends up without a map of the network.
+func missingBlock(answer []byte) []byte {
+	return bytes.Replace(answer, []byte("Block not available (not fully downloaded)"), []byte("Block not available (pruned data)"), 1)
 }
 
 func sendsTx(body []byte) bool {

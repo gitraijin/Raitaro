@@ -1,0 +1,20 @@
+# Ride The Lightning on Core Lightning's REST. Host network like the other apps
+# of the image that use the node; the firewall opens 8890 to the tailnet only (it
+# may spend). Root in the container, but without any capability.
+name: raitaro-rtl
+
+services:
+  rtl:
+    image: ${RTL_IMAGE}
+    restart: unless-stopped
+    network_mode: host
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    environment:
+      RTL_CONFIG_PATH: /config
+    volumes:
+      - /data/apps/rtl/config:/config
+      # The rune made for it, not the keys of the wallet.
+      - /data/apps/rtl/cln:/cln:ro

@@ -14,6 +14,8 @@ Cmnd_Alias RAITARO_SYSTEMCTL = \
 	/usr/bin/systemctl restart bitcoind, /usr/bin/systemctl restart bitcoind.service, \
 	/usr/bin/systemctl status lnd, /usr/bin/systemctl status lnd.service, \
 	/usr/bin/systemctl restart lnd, /usr/bin/systemctl restart lnd.service, \
+	/usr/bin/systemctl status cln, /usr/bin/systemctl status cln.service, \
+	/usr/bin/systemctl restart cln, /usr/bin/systemctl restart cln.service, \
 	/usr/bin/systemctl status raitaro-postgres, /usr/bin/systemctl status raitaro-postgres.service, \
 	/usr/bin/systemctl restart raitaro-postgres, /usr/bin/systemctl restart raitaro-postgres.service, \
 	/usr/bin/systemctl status raitaro-etcd, /usr/bin/systemctl status raitaro-etcd.service, \

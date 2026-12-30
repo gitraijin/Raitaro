@@ -225,6 +225,18 @@ func TestInConnGoesThroughTheGate(t *testing.T) {
 	}
 }
 
+// lnd compares the whole message (btcwallet, chain/bitcoind_conn.go).
+func TestMissingBlock(t *testing.T) {
+	got := string(missingBlock([]byte(`{"result":null,"error":{"code":-1,"message":"Block not available (not fully downloaded)"},"id":1}`)))
+	if got != `{"result":null,"error":{"code":-1,"message":"Block not available (pruned data)"},"id":1}` {
+		t.Error(got)
+	}
+	other := `{"result":null,"error":{"code":-5,"message":"Block not found"},"id":1}`
+	if got := string(missingBlock([]byte(other))); got != other {
+		t.Error(got)
+	}
+}
+
 func TestSendsTx(t *testing.T) {
 	for body, want := range map[string]bool{
 		`{"method":"getblockchaininfo"}`:                             false,

@@ -27,6 +27,32 @@ app_secret() {
   cat "$f"
 }
 
+# cln_home: the folder of Core Lightning when this node runs it, else nothing.
+cln_home() {
+  [ "$(jq -r .lightning /var/lib/raitaro/node.json 2>/dev/null)" = cln ] || return 0
+  n=$(jq -r .network /var/lib/raitaro/node.json)
+  [ "$n" != mainnet ] || n=bitcoin
+  echo "/data/cln/$n"
+}
+
+# cln_rune <dir> <name> <restrictions> <group> [variable]: a rune of its own for an
+# app, in <dir>/<name>.rune, made once, and the certificate of the authority that
+# signed the one of Core Lightning's REST. A rune is good on every machine of a
+# cluster. With a variable the file says VARIABLE="rune". A standby cannot make one; it gets the copy of the active machine.
+cln_rune() {
+  install -d -m 0750 -o root -g "$4" "$1"
+  if [ ! -s "$1/$2.rune" ] && [ -z "${RAITARO_STANDBY:-}" ]; then
+    h=$(cln_home)
+    r=$(timeout 30 lightning-cli --lightning-dir=/data/cln --network="${h##*/}" createrune null "$3" 2>/dev/null | jq -r '.rune // empty') || true
+    [ -n "$r" ] || { echo "Core Lightning does not answer yet; it starts when the chain is there. Try again then." >&2; return 1; }
+    [ -z "${5:-}" ] || r="$5=\"$r\""
+    (umask 077; printf '%s\n' "$r" > "$1/$2.rune.new")
+    chown "root:$4" "$1/$2.rune.new"; chmod 0640 "$1/$2.rune.new"
+    mv "$1/$2.rune.new" "$1/$2.rune"
+  fi
+  [ ! -s "$(cln_home)/ca.pem" ] || install -m 0640 -o root -g "$4" "$(cln_home)/ca.pem" "$1/ca.pem"
+}
+
 # app_user <id> <home>: the system user an app runs as. The image carries the
 # app users with pinned uids (mkosi.postinst.chroot), so on the image this
 # only checks; where they are missing (a host install) it creates them.

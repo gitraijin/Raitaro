@@ -80,14 +80,19 @@ func appOpen(manifest []byte, env map[string]string) string {
 }
 
 // appBlocked says why an app cannot be installed on this node: "witness",
-// "full" (it needs every block) or "wallet" (it needs lnd's wallet).
+// "full" (it needs every block), "cln" (it knows only lnd, and here is Core
+// Lightning), "lnd" (the other way round) or "wallet" (it needs the wallet).
 func appBlocked(needs []string, s *api.Setup, wallet bool) string {
 	switch {
 	case s.Chain == "witness":
 		return "witness"
 	case s.Chain == "prune" && slices.Contains(needs, "full"):
 		return "full"
-	case !wallet && slices.ContainsFunc(needs, func(n string) bool { return n == "lnd" || strings.HasPrefix(n, "lnd:") }):
+	case s.Lightning == "cln" && needsLnd(needs):
+		return "cln"
+	case s.Lightning == "lnd" && slices.Contains(needs, "cln"):
+		return "lnd"
+	case !wallet && needsLightning(needs):
 		return "wallet"
 	}
 	return ""
@@ -159,13 +164,17 @@ func (n *Node) localApps(ctx context.Context) ([]api.App, error) {
 	n.appMu.Lock()
 	busy := maps.Clone(n.appJobs)
 	n.appMu.Unlock()
-	_, err := os.Stat(macaroonDir(s.Network) + "/admin.macaroon")
-	list := listApps(appsDir, appConfigRoot, secretsDir, s, err == nil)
+	s.Lightning = cmpOr(s.Lightning, "lnd")
+	wallet := exists(macaroonDir(s.Network) + "/admin.macaroon")
+	if s.Lightning == "cln" {
+		wallet = exists(clnKey(s.Network))
+	}
+	list := listApps(appsDir, appConfigRoot, secretsDir, s, wallet)
 	offerImageApps(list)
-	added := listApps(packagesDir, appConfigRoot, secretsDir, s, err == nil)
-	added = withShipped(added, listApps(shippedDir, appConfigRoot, secretsDir, s, err == nil))
+	added := listApps(packagesDir, appConfigRoot, secretsDir, s, wallet)
+	added = withShipped(added, listApps(shippedDir, appConfigRoot, secretsDir, s, wallet))
 	added = withStores(added, readStoreConf(), func(e storeEntry) []api.App {
-		return listApps(filepath.Join(storesDir, e.ID), appConfigRoot, secretsDir, s, err == nil)
+		return listApps(filepath.Join(storesDir, e.ID), appConfigRoot, secretsDir, s, wallet)
 	})
 	for _, a := range added {
 		if !slices.ContainsFunc(list, func(b api.App) bool { return b.ID == a.ID }) {

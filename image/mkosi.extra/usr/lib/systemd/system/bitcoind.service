@@ -16,6 +16,11 @@ RestartSec=10
 TimeoutStartSec=infinity
 TimeoutStopSec=600
 UMask=0027
+# Without this glibc keeps up to 3 GB more than the cache asks for.
+Environment=MALLOC_ARENA_MAX=1
+# The first sync must not starve the database and the cluster's votes.
+CPUWeight=20
+IOWeight=20
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict

@@ -7,13 +7,15 @@ turning the node into a web dashboard.
 
 An app is a folder in `/opt/raitaro/apps/<id>/`:
 
-- `app.yml`: id, name, version, description, `needs` (bitcoind, lnd), data dir, ports
+- `app.yml`: id, name, version, description, `needs` (bitcoind, and the
+  Lightning program: `lnd`, `cln` for Core Lightning, or `lightning` for whichever
+  the node runs), data dir, ports
   and who may reach them (`lan`, `tailnet`).
 - `compose.yml`: containers on the host network, binding to 127.0.0.1 unless a port
   is listed in `app.yml`.
 - `setup.sh`: what `raitaro app install <id>` runs once as root.
-- `follows: lnd` in `app.yml` (optional): raitarod restarts the app each time
-  lnd becomes active (after a boot, an update, an lnd restart) -- for apps
+- `follows: lnd` (or `cln`) in `app.yml` (optional): raitarod restarts the app each time
+  that becomes active (after a boot, an update, an lnd restart) -- for apps
   that connect to lnd only once, at their start.
 - `open:` in `app.yml` (optional): the app's web page, for the Open button on
   the desktop. `{host}` is the name the browser reaches the node by, `${VAR}`
@@ -278,8 +280,8 @@ brings itself in line (`node/internal/node/place.go`). The app's `cluster:` says
 what is possible, the desktop (or `raitaro app place <id> ...`) chooses:
 
 - `follow` -- highly available. Installed on all machines, running on the active
-  one, and moving with Lightning. BTCPay, NWC and ThunderHub always do that, they
-  need the local lnd.
+  one, and moving with Lightning. BTCPay, NWC, ThunderHub and Ride The Lightning
+  always do that, they need the local wallet.
 - `one` -- on one machine you choose. If that one fails the app is off. A BTCPay
   that still has a Postgres of its own (below) is such an app; it pays and receives
   over Lightning only while its machine is the active one.

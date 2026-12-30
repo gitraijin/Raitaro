@@ -685,7 +685,7 @@ func (n *Node) updateHealthy() bool {
 	if !dataReady() {
 		return false
 	}
-	for _, u := range []string{unitBitcoin, unitPostgres, unitLnd, unitEtcd, "tor@default.service"} {
+	for _, u := range []string{unitBitcoin, unitPostgres, unitLnd, unitCln, unitEtcd, "tor@default.service"} {
 		if unitState(u) == "failed" {
 			return false
 		}

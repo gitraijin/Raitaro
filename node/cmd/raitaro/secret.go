@@ -18,7 +18,7 @@ const secretsDir = "/data/raitaro/secrets"
 
 var (
 	settable = []string{"tailscale-auth-key", "loki-url"}
-	showable = []string{"thunderhub-password", "loki-url"}
+	showable = []string{"thunderhub-password", "rtl-password", "loki-url"}
 )
 
 func secretCmd(args []string) error {

@@ -1,10 +1,18 @@
 """End-to-end test of an image: ./test.sh. Real boots, regtest coins, and a
 short look at the real signet."""
-import hashlib, json, socket, ssl, subprocess, sys, time
-from vm import VM, Web, wait
+import hashlib, json, os, socket, ssl, subprocess, sys, time
+import vm as machines
+from ours import CLN, KIND, address, coins
+from vm import VM, Web
+
+
+def wait(what, f, seconds):  # Core Lightning looks for new blocks every 30 seconds only
+    return machines.wait(what, f, seconds + 60 if CLN else seconds)
+
 
 IMAGE = sys.argv[1]
 passed = 0
+METRIC = "cln" if CLN else "lnd"
 
 
 def check(what, ok, detail=""):
@@ -24,6 +32,96 @@ def scan(vm, name):
 def btc(vm, args): return vm.ssh(f"sudo raitaro btc {args}")
 def ln(vm, args): return json.loads(vm.ssh(f"sudo raitaro ln {args}"))
 def failed(vm): return vm.ssh("systemctl list-units --failed --plain --no-legend")
+
+
+def lnd_network(vm, access):
+    # Lightning on the network (Phase C review): alias apart from the
+    # name, announced addresses, REST beyond loopback for the tailnet only.
+    vm.ssh("raitaro use alias RaijinHub")
+    vm.ssh("raitaro use external-ip 203.0.113.56:9735,[2001:db8::1]:9735")
+    vm.ssh("raitaro use lnd-rest tailnet")
+    vm.ssh("raitaro use min-channel 500k")
+    vm.ssh("raitaro use keysend on")
+    info = lambda: ln(vm, "getinfo")
+    # The browser was signed out above (unpair); ask over ssh.
+    nstatus = lambda: json.loads(vm.ssh("raitaro status --json"))
+    wait("lnd back with alias and addresses", lambda: nstatus()["lightning"]["state"] == "ready"
+         and info()["alias"] == "RaijinHub" and len(info().get("uris") or []) == 3, 180)
+    check("lnd: alias and announced addresses", "@203.0.113.56:9735" in " ".join(info()["uris"]), info())
+    onion = vm.ssh("sudo cat /var/lib/tor/lnd-p2p/hostname")
+    check("lnd: its onion address is announced", f"@{onion}:9735" in " ".join(info()["uris"]), (onion, info()["uris"]))
+    dbg = vm.ssh("sudo raitaro ln getdebuginfo")
+    check("lnd: keysend, AMP and the gossip ban threshold are loaded",
+          all(f'"{k}": "{v}"' in dbg for k, v in [("accept-keysend", "true"), ("accept-amp", "true"), ("gossip.ban-threshold", "10000")]),
+          [l for l in dbg.splitlines() if "keysend" in l or "accept-amp" in l or "ban-threshold" in l])
+    check("lnd: min-channel reaches lnd.conf", "minchansize=500000" in vm.ssh("sudo grep minchansize /data/lnd/lnd.conf", check=False))
+    conn = vm.ssh("sudo raitaro connect invoice 2>/dev/null", check=False)
+    check("connect: an lndconnect link over Tor for the invoice macaroon",
+          any(l.startswith("tor:     lndconnect://") and ".onion:8080?macaroon=" in l for l in conn.splitlines()), conn[:200])
+    check("connect: refuses an unknown macaroon", "no such macaroon" in vm.ssh("sudo raitaro connect ../x 2>&1", check=False))
+    conn = vm.ssh("sudo raitaro connect --host 100.64.0.88 invoice 2>/dev/null", check=False)
+    check("connect --host: the address goes into the tailnet link",
+          all(not l.startswith("tailnet:") or l.startswith("tailnet: lndconnect://100.64.0.88:8080?cert=") for l in conn.splitlines())
+          and "--host" in vm.ssh("sudo raitaro connect --host 'a b' 2>&1", check=False), conn[:120])
+    check("lnd: the image's defaults are loaded (wumbo, taproot, random coins, 3 pending, invoice gc, wtclient, 2-year cert)",
+          all(f'"{k}": "{v}"' in dbg for k, v in [("protocol.wumbo-channels", "true"), ("protocol.simple-taproot-chans", "true"),
+              ("coin-selection-strategy", "random"), ("maxpendingchannels", "3"), ("gc-canceled-invoices-on-startup", "true"),
+              ("gc-canceled-invoices-on-the-fly", "true"), ("wtclient.active", "true"), ("tlscertduration", "17520h0m0s")]),
+          [l for l in dbg.splitlines() if any(k in l for k in ("wumbo", "taproot", "coin-selection", "maxpending", "gc-canceled", "wtclient.active", "tlscertduration"))])
+    check("lnd: the watchtower client answers", "towers" in vm.ssh("sudo raitaro ln wtclient towers", check=False))
+    check("watchtower: tor is refused", "tailnet and lan only" in vm.ssh("raitaro use watchtower tor 2>&1", check=False))
+    vm.ssh("raitaro use watchtower tailnet")
+    # lnd answers tower info once unlocked, but listens only after its chain sync
+    tower = lambda: [l.split()[3] for l in vm.ssh("sudo ss -Htln", check=False).splitlines()
+                     if l.split()[3].endswith(":9911") and not l.split()[3].startswith(("127.", "[::1]"))]
+    check("watchtower: lnd runs the tower on 9911",
+          bool(wait("tower on 9911", tower, 180)) and '"pubkey"' in vm.ssh("sudo raitaro ln tower info", check=False),
+          (tower(), vm.ssh("sudo ss -Htln | grep 9911", check=False)))
+    check("firewall: the watchtower open to the tailnet only",
+          bool(wait("9911 rule", lambda: 'iifname "tailscale0" tcp dport 9911 accept' in access()
+                    and "private4 tcp dport 9911" not in access(), 30)), access())
+    vm.ssh("raitaro use watchtower off")
+    wait("lnd back without its watchtower", lambda: nstatus()["lightning"]["state"] == "ready"
+         and not tower(), 180)
+    check("wallet channel-backup writes the backup", int(vm.ssh("sudo raitaro wallet channel-backup | wc -c")) > 0)
+    check("lnd: REST listens beyond loopback", "0.0.0.0:8080" in vm.ssh("sudo ss -Htln"))
+    check("firewall: lnd REST open to the tailnet only",
+          bool(wait("8080 rule", lambda: 'iifname "tailscale0" tcp dport 8080 accept comment "lnd rest"' in access()
+                    and "private4 tcp dport 8080" not in access(), 30)), access())
+    vm.ssh("raitaro use lnd-rest off")
+    wait("REST back on loopback", lambda: "127.0.0.1:8080" in vm.ssh("sudo ss -Htln", check=False)
+         and "dport 8080" not in access(), 180)
+    check("lnd-rest off: loopback again, rule gone", True)
+
+
+def cln_network(vm, access):
+    """The same for Core Lightning, with what it knows of it."""
+    vm.ssh("raitaro use alias RaijinHub")
+    vm.ssh("raitaro use external-ip 203.0.113.56:9735,[2001:db8::1]:9735")
+    vm.ssh("raitaro use min-channel 500k")
+    vm.ssh("raitaro use keysend on")
+    info = lambda: ln(vm, "getinfo")
+    conf = lambda: ln(vm, "listconfigs")["configs"]
+    nstatus = lambda: json.loads(vm.ssh("raitaro status --json"))
+    wait("back with alias and addresses", lambda: nstatus()["lightning"]["state"] == "ready"
+         and info()["alias"] == "RaijinHub" and len(info()["address"]) == 3 and conf()["min-capacity-sat"]["value_int"] == 500000, 180)
+    said = [f"{a['address']}:{a['port']}" for a in info()["address"]]
+    onion = vm.ssh("sudo cat /var/lib/tor/lnd-p2p/hostname")
+    check("cln: alias and announced addresses, the onion one too", "203.0.113.56:9735" in said and f"{onion}:9735" in said, (onion, said))
+    check("cln: min-channel arrives", True)
+    plugins = lambda: [p["name"].rsplit("/", 1)[-1] for p in ln(vm, "plugin list")["plugins"] if p["active"]]
+    on = plugins()
+    check("cln: keysend is on, what would load programs or ask the internet is not", "keysend" in on
+          and not {"cln-grpc", "recklessrpc", "cln-currencyrate", "wss-proxy"} & set(on), on)
+    vm.ssh("raitaro use keysend off")
+    wait("keysend off", lambda: nstatus()["lightning"]["state"] == "ready" and "keysend" not in plugins(), 180)
+    check("cln: keysend off", True)
+    for what in ("lnd-rest tailnet", "watchtower tailnet"):
+        out = vm.ssh(f"raitaro use {what} 2>&1; echo rc=$?", check=False)
+        check(f"cln: {what.split()[0]} is lnd's", "rc=0" not in out, out)
+    listens = vm.ssh("sudo ss -Htln | awk '{print $4}'").split()
+    check("wallet channel-backup writes the backup", int(vm.ssh("sudo raitaro wallet channel-backup | wc -c")) > 0)
+    check("cln: its REST listens on this machine only", [l for l in listens if l.endswith(":3010")] == ["127.0.0.1:3010"], listens)
 
 
 def regtest():
@@ -65,12 +163,12 @@ def regtest():
         check("a code works once", Web(vm).call("POST", "/pair", {"code": code})[0] == 400)
 
         check("mainnet is refused", web.call("POST", "/setup", {"chain": "full", "network": "mainnet"})[0] == 400)
-        r = web.call("POST", "/setup", {"name": "Test 1", "chain": "prune", "prune_gb": 5, "network": "regtest"})
+        r = web.call("POST", "/setup", {"name": "Test 1", "chain": "prune", "prune_gb": 5, "network": "regtest", "lightning": KIND})
         check("setup from the browser", r[0] == 200, r)
         check("setup works once", web.call("POST", "/setup", {"chain": "full", "network": "regtest"})[0] == 400)
         status = lambda: web.call("GET", "/status")[1]
         t = time.time()
-        wait("lnd asks for a wallet", lambda: status()["lightning"]["state"] == "no-wallet", 120)
+        wait("Lightning asks for a wallet", lambda: status()["lightning"]["state"] == "no-wallet", 120)
         check(f"services up ({time.time() - t:.0f}s)", True)
         seed = web.call("POST", "/wallet/seed")[1]
         check("wrong seed words are refused", web.call("POST", "/wallet/confirm", {"words": ["x", "y", "z"]})[0] == 400)
@@ -80,7 +178,7 @@ def regtest():
         # and the wallet fixes the lightning one.
         st = status()["setup"]
         check("the choices are recorded",
-              st["bitcoin"] == "core-32" and st["lightning"] == "lnd" and st["electrum"] == "none", st)
+              st["bitcoin"] == "core-32" and st["lightning"] == KIND and st["electrum"] == "none", st)
         check("a prune node gets no Electrum server of its own",
               web.call("POST", "/use", {"what": "electrum", "value": "fulcrum"})[0] == 400)
         check("an external Electrum server fits",
@@ -88,31 +186,41 @@ def regtest():
         check("the command line changes a choice too, with its limits",
               "is now core-31" in (out := vm.ssh("raitaro use bitcoin core-31")) and "data format" in out, out)
         check("the lightning choice is made with the wallet",
-              web.call("POST", "/use", {"what": "lightning", "value": "cln"})[0] == 400)
+              web.call("POST", "/use", {"what": "lightning", "value": "lnd" if CLN else "cln"})[0] == 400)
         # Through stdin: sudo logs its arguments.
         hits = vm.ssh("sudo grep -rlaFf - /data /var 2>/dev/null; true", stdin=" ".join(seed["words"][:4]) + "\n")
-        check("the seed is not on the disk", hits == "", hits)
+        if CLN:  # it keeps its words in the file of the key
+            check("the words are in the key file only, and that is closed", hits == "/data/cln/regtest/hsm_secret"
+                  and vm.ssh(f"sudo stat -c '%U %a' {hits}") == "cln 400", hits)
+        else:
+            check("the seed is not on the disk", hits == "", hits)
         btc(vm, "generatetoaddress 1 bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080")
         wait("lnd ready", lambda: status()["lightning"]["state"] == "ready" and status()["lightning"]["synced"], 120)
-        address = ln(vm, "newaddress p2tr")["address"]
-        btc(vm, f"generatetoaddress 101 {address}")
-        balance = lambda: int(ln(vm, "walletbalance")["confirmed_balance"])
-        wait("coins", lambda: balance() > 0, 60)
-        check("lnd receives coins", True)
-        check("lnd state is in Postgres, not in files", int(vm.ssh(
-            "cd / && sudo -u postgres psql -h /run/raitaro-pg -XAtc \"select count(*) from pg_tables where schemaname='public'\" lnd")) > 5
-            and vm.ssh("sudo find /data/lnd \\( -name '*.db' -o -name '*.sqlite' \\)") == "", vm.ssh("sudo find /data/lnd -type f"))
+        btc(vm, f"generatetoaddress 101 {address(vm)}")
+        balance = lambda: coins(vm)
+        # All 102 blocks: what is seen of them later would change the balance.
+        wait("coins", lambda: ln(vm, "getinfo")["blockheight" if CLN else "block_height"] == 102 and balance() > 0, 60)
+        check("the wallet receives coins", True)
+        files = vm.ssh(f"sudo find /data/{KIND} -name '*.db' -o -name '*.sqlite*'")
+        check("the state is in Postgres, not in files", int(vm.ssh(
+            f"cd / && sudo -u postgres psql -h /run/raitaro-pg -XAtc \"select count(*) from pg_tables where schemaname='public'\" {KIND}")) > 5
+            and files == "", files)
         check("bitcoind prunes", status()["bitcoin"]["pruned"])
         check("ssh, web and lightning are open", sorted(set(vm.ssh(
             "sudo ss -Htln | awk '{print $4}' | grep -vE '^(127\\.|\\[::1\\]|\\[fe80|10\\.0\\.2\\.15.*:5355)' | sed 's/.*://'").split())) in (["22", "443", "9735"], ["22", "443", "5355", "9735"]),
             vm.ssh("sudo ss -Htln"))
 
         before = (status()["lightning"]["pubkey"], balance(), vm.ssh("cat /etc/machine-id; cat /var/lib/raitaro/ssh/ssh_host_ed25519_key.pub"))
-        same = lambda: (status()["lightning"]["pubkey"], balance(), vm.ssh("cat /etc/machine-id; cat /var/lib/raitaro/ssh/ssh_host_ed25519_key.pub")) == before
+        now = lambda: (status()["lightning"]["pubkey"], balance(), vm.ssh("cat /etc/machine-id; cat /var/lib/raitaro/ssh/ssh_host_ed25519_key.pub"))
+        def same():
+            # Core Lightning reads the last blocks again at every start; until then its newest coins do not count.
+            if CLN: wait("all blocks read", lambda: ln(vm, "getinfo")["blockheight"] == 102, 60)
+            if (n := now()) != before: print("     before:", before, "\n     now:", n, flush=True)
+            return n == before
 
         vm.ssh("sudo systemctl kill -s KILL raitaro-postgres")
         time.sleep(1)
-        check("lnd stops when the database dies", vm.ssh("systemctl is-active lnd", check=False) != "active")
+        check("Lightning stops when the database dies", vm.ssh(f"systemctl is-active {KIND}", check=False) != "active")
         wait("recovery", lambda: status()["lightning"]["state"] == "ready", 120)
         check("recovers from a database crash", same())
 
@@ -164,64 +272,8 @@ def regtest():
         check("firewall: the access chain comes back after a flush",
               bool(wait("access chain refilled", lambda: "dport 50001" in access(), 90)), access())
 
-        # Lightning on the network (Phase C review): alias apart from the
-        # name, announced addresses, REST beyond loopback for the tailnet only.
-        vm.ssh("raitaro use alias RaijinHub")
-        vm.ssh("raitaro use external-ip 203.0.113.56:9735,[2001:db8::1]:9735")
-        vm.ssh("raitaro use lnd-rest tailnet")
-        vm.ssh("raitaro use min-channel 500k")
-        vm.ssh("raitaro use keysend on")
-        info = lambda: ln(vm, "getinfo")
-        # The browser was signed out above (unpair); ask over ssh.
-        nstatus = lambda: json.loads(vm.ssh("raitaro status --json"))
-        wait("lnd back with alias and addresses", lambda: nstatus()["lightning"]["state"] == "ready"
-             and info()["alias"] == "RaijinHub" and len(info().get("uris") or []) == 3, 180)
-        check("lnd: alias and announced addresses", "@203.0.113.56:9735" in " ".join(info()["uris"]), info())
-        onion = vm.ssh("sudo cat /var/lib/tor/lnd-p2p/hostname")
-        check("lnd: its onion address is announced", f"@{onion}:9735" in " ".join(info()["uris"]), (onion, info()["uris"]))
-        dbg = vm.ssh("sudo raitaro ln getdebuginfo")
-        check("lnd: keysend, AMP and the gossip ban threshold are loaded",
-              all(f'"{k}": "{v}"' in dbg for k, v in [("accept-keysend", "true"), ("accept-amp", "true"), ("gossip.ban-threshold", "10000")]),
-              [l for l in dbg.splitlines() if "keysend" in l or "accept-amp" in l or "ban-threshold" in l])
-        check("lnd: min-channel reaches lnd.conf", "minchansize=500000" in vm.ssh("sudo grep minchansize /data/lnd/lnd.conf", check=False))
-        conn = vm.ssh("sudo raitaro connect invoice 2>/dev/null", check=False)
-        check("connect: an lndconnect link over Tor for the invoice macaroon",
-              any(l.startswith("tor:     lndconnect://") and ".onion:8080?macaroon=" in l for l in conn.splitlines()), conn[:200])
-        check("connect: refuses an unknown macaroon", "no such macaroon" in vm.ssh("sudo raitaro connect ../x 2>&1", check=False))
-        conn = vm.ssh("sudo raitaro connect --host 100.64.0.88 invoice 2>/dev/null", check=False)
-        check("connect --host: the address goes into the tailnet link",
-              all(not l.startswith("tailnet:") or l.startswith("tailnet: lndconnect://100.64.0.88:8080?cert=") for l in conn.splitlines())
-              and "--host" in vm.ssh("sudo raitaro connect --host 'a b' 2>&1", check=False), conn[:120])
-        check("lnd: the image's defaults are loaded (wumbo, taproot, random coins, 3 pending, invoice gc, wtclient, 2-year cert)",
-              all(f'"{k}": "{v}"' in dbg for k, v in [("protocol.wumbo-channels", "true"), ("protocol.simple-taproot-chans", "true"),
-                  ("coin-selection-strategy", "random"), ("maxpendingchannels", "3"), ("gc-canceled-invoices-on-startup", "true"),
-                  ("gc-canceled-invoices-on-the-fly", "true"), ("wtclient.active", "true"), ("tlscertduration", "17520h0m0s")]),
-              [l for l in dbg.splitlines() if any(k in l for k in ("wumbo", "taproot", "coin-selection", "maxpending", "gc-canceled", "wtclient.active", "tlscertduration"))])
-        check("lnd: the watchtower client answers", "towers" in vm.ssh("sudo raitaro ln wtclient towers", check=False))
-        check("watchtower: tor is refused", "tailnet and lan only" in vm.ssh("raitaro use watchtower tor 2>&1", check=False))
-        vm.ssh("raitaro use watchtower tailnet")
-        # lnd answers tower info once unlocked, but listens only after its chain sync
-        tower = lambda: [l.split()[3] for l in vm.ssh("sudo ss -Htln", check=False).splitlines()
-                         if l.split()[3].endswith(":9911") and not l.split()[3].startswith(("127.", "[::1]"))]
-        check("watchtower: lnd runs the tower on 9911",
-              bool(wait("tower on 9911", tower, 180)) and '"pubkey"' in vm.ssh("sudo raitaro ln tower info", check=False),
-              (tower(), vm.ssh("sudo ss -Htln | grep 9911", check=False)))
-        check("firewall: the watchtower open to the tailnet only",
-              bool(wait("9911 rule", lambda: 'iifname "tailscale0" tcp dport 9911 accept' in access()
-                        and "private4 tcp dport 9911" not in access(), 30)), access())
-        vm.ssh("raitaro use watchtower off")
-        wait("lnd back without its watchtower", lambda: nstatus()["lightning"]["state"] == "ready"
-             and not tower(), 180)
-        check("wallet channel-backup writes the backup", int(vm.ssh("sudo raitaro wallet channel-backup | wc -c")) > 0)
-        check("lnd: REST listens beyond loopback", "0.0.0.0:8080" in vm.ssh("sudo ss -Htln"))
-        check("firewall: lnd REST open to the tailnet only",
-              bool(wait("8080 rule", lambda: 'iifname "tailscale0" tcp dport 8080 accept comment "lnd rest"' in access()
-                        and "private4 tcp dport 8080" not in access(), 30)), access())
-        vm.ssh("raitaro use lnd-rest off")
-        wait("REST back on loopback", lambda: "127.0.0.1:8080" in vm.ssh("sudo ss -Htln", check=False)
-             and "dport 8080" not in access(), 180)
-        check("lnd-rest off: loopback again, rule gone", True)
-        check("lnd: no failed units after the changes", not failed(vm), failed(vm))
+        (cln_network if CLN else lnd_network)(vm, access)
+        check("no failed units after the changes", not failed(vm), failed(vm))
 
         # The monitoring app: both exporters answer, their ports open to the
         # tailnet; without a Loki URL Alloy does not run.
@@ -241,9 +293,9 @@ def regtest():
                 return False
         # raitarod's own metrics ride on node-exporter (textfile collector),
         # with the names the RaijinHub dashboards and alerts use.
-        check("monitoring: bitcoind and lnd metrics from raitarod",
-              soon(lambda: metrics(9100, "raitaro_bitcoind_up 1") and metrics(9100, "raitaro_lnd_up 1")
-                   and metrics(9100, 'raitaro_lnd_channels{state="active"}'), 120),
+        check("monitoring: bitcoind and Lightning metrics from raitarod",
+              soon(lambda: metrics(9100, "raitaro_bitcoind_up 1") and metrics(9100, f"raitaro_{METRIC}_up 1"), 120)
+              and (CLN or metrics(9100, 'raitaro_lnd_channels{state="active"}')),
               vm.ssh("sudo ls -la /run/raitaro-metrics; sudo head -c 600 /run/raitaro-metrics/raitaro.prom; "
                      "sudo journalctl -u raitarod --no-pager | grep -i metrics | tail -3", check=False))
         # This node is a prune node with an external Electrum server: Fulcrum's
@@ -273,17 +325,18 @@ def regtest():
                         and "private4 tcp dport 7000" not in access(), 30)), access())
         vm.ssh("sudo raitaro app stop blindbit")
 
-        # An app that follows lnd (ThunderHub) is restarted when lnd comes
-        # back, so it subscribes to lnd's events again.
-        vm.ssh("sudo raitaro app install thunderhub", timeout=300)
-        vm.ssh("sudo raitaro app start thunderhub", timeout=600)
-        started = lambda: vm.ssh("sudo docker inspect -f '{{.State.StartedAt}}' raitaro-thunderhub-thunderhub-1")
-        wait("thunderhub runs", lambda: "running" in vm.ssh("sudo docker inspect -f '{{.State.Status}}' raitaro-thunderhub-thunderhub-1", check=False), 120)
-        time.sleep(15)  # raitarod has seen lnd active by now
+        # An app that follows Lightning (ThunderHub, Ride The Lightning) is restarted
+        # when it comes back, so it subscribes to its events again.
+        hub = "rtl" if CLN else "thunderhub"
+        name = f"raitaro-{hub}-{hub}-1"
+        vm.ssh(f"sudo raitaro app install {hub}", timeout=300)
+        vm.ssh(f"sudo raitaro app start {hub}", timeout=600)
+        started = lambda: vm.ssh("sudo docker inspect -f '{{.State.StartedAt}}' " + name)
+        wait(f"{hub} runs", lambda: "running" in vm.ssh("sudo docker inspect -f '{{.State.Status}}' " + name, check=False), 120)
+        time.sleep(15)  # raitarod has seen it active by now
         before = started()
-        vm.ssh("sudo systemctl restart lnd")
-        check("follows lnd: thunderhub restarts once lnd is back",
-              bool(wait("thunderhub restarted", lambda: started() != before, 180)))
+        vm.ssh(f"sudo systemctl restart {KIND}")
+        check(f"follows {KIND}: {hub} restarts once it is back", bool(wait(f"{hub} restarted", lambda: started() != before, 180)))
         # 443 passes thunderhub.raijinhub.com on to ThunderHub's Caddy only
         # from the tailnet (its 8443 is tailnet only): from the LAN the name
         # gets the node's own web app. The way through is tested in
@@ -297,7 +350,7 @@ def regtest():
             return subprocess.run(["openssl", "x509", "-inform", "DER", "-noout", "-subject"], input=der, capture_output=True).stdout.decode()
         check("443: thunderhub.raijinhub.com from the LAN stays with the web app", "Raitaro node" in served_cn("thunderhub.raijinhub.com"),
               served_cn("thunderhub.raijinhub.com"))
-        vm.ssh("sudo raitaro app stop thunderhub")
+        vm.ssh(f"sudo raitaro app stop {hub}")
 
         # Tailscale: kernel networking on the fixed port (point 1). The dummy
         # key cannot join a tailnet, but tailscaled still starts in kernel
@@ -337,20 +390,20 @@ def signet():
         vm.keys("s"); time.sleep(2)
         vm.keys("keyboard\n"); time.sleep(1)
         vm.keys("full\n")
-        for _ in range(5):  # lightning, electrum server, bitcoin node, disk encryption, counting: the defaults
+        for answer in ("cln" if CLN else "", "", "", "", ""):  # lightning; electrum server, bitcoin node, disk encryption, counting: the defaults
             time.sleep(1)
-            vm.keys("\n")
+            vm.keys(answer + "\n")
         status = lambda: json.loads(vm.ssh("raitaro status --json"))
         wait("setup", lambda: status()["configured"], 20)
         check("setup with the keyboard",
               status()["setup"] == {"name": "keyboard", "network": "signet", "chain": "full", "prune_gb": 0,
-                                    "bitcoin": "core-32", "lightning": "lnd", "electrum": "fulcrum"},
+                                    "bitcoin": "core-32", "lightning": KIND, "electrum": "fulcrum"},
               status()["setup"])
         wait("signet peers and headers", lambda: status()["bitcoin"]["peers"] > 0 and status()["bitcoin"]["headers"] > 1000, 300)
         check("signet sync runs", True)
         wait("tor", lambda: "Bootstrapped 100%" in vm.ssh("sudo journalctl -b -u tor@default --no-pager"), 180)
         check("tor is connected", True)
-        check("signet: lnd asks for a wallet", bool(wait("lnd", lambda: status()["lightning"]["state"] == "no-wallet", 120)))
+        check("signet: Lightning asks for a wallet", bool(wait("Lightning", lambda: status()["lightning"]["state"] == "no-wallet", 120)))
         check("txindex is on", "txindex" in btc(vm, "getindexinfo"))
         vm.keys("b"); time.sleep(4)
         vm.screenshot("syncing")
@@ -365,11 +418,12 @@ def dump(vm):
     try:
         vm.screenshot("failure")
         print(vm.ssh("raitaro status --json; systemctl --failed --no-pager; sudo journalctl -b -p warning --no-pager | tail -30; "
-                     "sudo journalctl -b -u raitarod -u lnd -u bitcoind -u raitaro-postgres --no-pager | tail -60", check=False))
+                     "sudo journalctl -b -u raitarod -u lnd -u cln -u bitcoind -u raitaro-postgres --no-pager | tail -60", check=False))
     except Exception as e:
         print("no details:", e)
 
 
-regtest()
-signet()
+# Two machines that do not need each other: test.sh runs them side by side.
+for part in os.environ.get("PART", "regtest signet").split():
+    {"regtest": regtest, "signet": signet}[part]()
 print(f"\n{passed} checks passed")

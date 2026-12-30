@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 )
 
 func testCluster() *Cluster {
@@ -15,15 +14,30 @@ func testCluster() *Cluster {
 	return c
 }
 
-// A cluster is signet-only in this test build: inviting and joining refuse
-// mainnet.
-func TestClusterNetworkGate(t *testing.T) {
-	if err := checkClusterNetwork("mainnet"); err == nil {
-		t.Error("mainnet was accepted for a cluster")
+// A machine lands on mainnet only when it has confirmed that itself.
+func TestJoinNetwork(t *testing.T) {
+	for _, c := range []struct {
+		network      string
+		accepted, ok bool
+	}{{"mainnet", false, false}, {"mainnet", true, true}, {"signet", false, true}, {"regtest", false, true}} {
+		if err := checkJoinNetwork(c.network, c.accepted); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
+		}
 	}
-	for _, network := range []string{"signet", "regtest", ""} {
-		if err := checkClusterNetwork(network); err != nil {
-			t.Errorf("%q refused: %v", network, err)
+}
+
+func TestCheckDisk(t *testing.T) {
+	for _, c := range []struct {
+		chain, network string
+		prune, gb      int
+		ok             bool
+	}{
+		{"prune", "mainnet", 50, 69, false}, {"prune", "mainnet", 50, 70, true}, {"prune", "regtest", 50, 5, true},
+		{"full", "mainnet", 0, 999, false}, {"full", "mainnet", 0, 1000, true}, {"full", "signet", 0, 60, true},
+		{"witness", "mainnet", 0, 8, true},
+	} {
+		if err := checkDisk(c.chain, c.network, c.prune, uint64(c.gb)*1e9); (err == nil) != c.ok {
+			t.Errorf("%+v: %v", c, err)
 		}
 	}
 }
@@ -93,11 +107,11 @@ func TestActiveEnds(t *testing.T) {
 	if n.Active() {
 		t.Error("active without confirmation")
 	}
-	n.confirmed.Store(time.Now().UnixNano())
+	n.confirmed.Store(int64(sinceStart()))
 	if !n.Active() {
 		t.Error("not active after confirmation")
 	}
-	n.confirmed.Store(time.Now().Add(-leaseLife).UnixNano())
+	n.confirmed.Store(int64(sinceStart() - leaseLife))
 	if n.Active() {
 		t.Error("lease does not end")
 	}

@@ -34,7 +34,7 @@ func TestListApps(t *testing.T) {
 	for _, a := range list {
 		by[a.ID] = a
 	}
-	if len(by) != 8 {
+	if len(by) != 9 {
 		t.Fatalf("got %d apps", len(by))
 	}
 	if a := by["btcpay"]; !a.Installed || a.Open != "http://{host}:23000" || a.Blocked != "" || a.Name != "BTCPay Server" || len(a.Ports) != 1 {
@@ -55,8 +55,25 @@ func TestListApps(t *testing.T) {
 		t.Errorf("monitoring asks: %+v", a)
 	}
 	for _, a := range listApps("../../../apps", conf, secrets, &api.Setup{Chain: "full"}, false) {
-		if want := map[string]string{"btcpay": "wallet", "lndg": "wallet", "nwc": "wallet", "thunderhub": "wallet"}[a.ID]; a.Blocked != want {
+		if want := map[string]string{"btcpay": "wallet", "lndg": "wallet", "nwc": "wallet", "thunderhub": "wallet", "rtl": "wallet"}[a.ID]; a.Blocked != want {
 			t.Errorf("%s without a wallet: blocked %q, want %q", a.ID, a.Blocked, want)
+		}
+	}
+}
+
+// What fits which Lightning, and what needs its wallet.
+func TestAppBlockedLightning(t *testing.T) {
+	for _, c := range []struct {
+		needs, lightning string
+		wallet           bool
+		want             string
+	}{
+		{"lnd", "cln", true, "cln"}, {"lnd:invoice", "cln", true, "cln"}, {"cln", "lnd", true, "lnd"},
+		{"lightning", "cln", true, ""}, {"lightning", "lnd", true, ""}, {"cln", "cln", true, ""}, {"lnd", "lnd", true, ""},
+		{"lightning", "cln", false, "wallet"}, {"cln", "cln", false, "wallet"}, {"bitcoind", "cln", false, ""},
+	} {
+		if got := appBlocked([]string{c.needs}, &api.Setup{Chain: "full", Lightning: c.lightning}, c.wallet); got != c.want {
+			t.Errorf("%+v: %q", c, got)
 		}
 	}
 }

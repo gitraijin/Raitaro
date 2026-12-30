@@ -24,6 +24,7 @@ add blindbit 873 /data/apps/blindbit /usr/sbin/nologin
 add nwc 874 /data/apps/nwc /usr/sbin/nologin
 add thunderhub 875 /data/apps/thunderhub /usr/sbin/nologin
 add monitoring 876 /data/apps/monitoring /usr/sbin/nologin
+add cln 877 /data/cln /usr/sbin/nologin
 add raitaro 880 /var/lib/raitaro/admin /bin/bash
 useradd --system -u 881 -g raitaro -M -d / -s /usr/sbin/nologin raitaro-console
 usermod -aG debian-tor bitcoin

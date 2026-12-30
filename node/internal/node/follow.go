@@ -1,7 +1,8 @@
 package node
 
-// Apps that follow lnd: an app whose app.yml says "follows: lnd" is restarted
-// each time lnd becomes active again -- after a boot (the apps' containers
+// Apps that follow lnd: an app whose app.yml says "follows: lnd" (or "cln", for
+// Core Lightning, or "lightning" for either) is restarted each time it becomes
+// active again -- after a boot (the apps' containers
 // start long before lnd has unlocked its wallet), an update or a restart of
 // lnd. ThunderHub needs that: it subscribes to lnd's events once, when it
 // starts, and stays without them when lnd was not there yet.
@@ -29,8 +30,8 @@ func appFollows(manifest []byte) string {
 	return ""
 }
 
-// lndFollowers are the installed apps that follow lnd.
-func lndFollowers(apps, conf string) []string {
+// lightningFollowers are the installed apps that follow it: "lnd" or "cln".
+func lightningFollowers(apps, conf, kind string) []string {
 	var ids []string
 	entries, _ := os.ReadDir(apps)
 	for _, e := range entries {
@@ -41,7 +42,7 @@ func lndFollowers(apps, conf string) []string {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(apps, e.Name(), "app.yml"))
-		if err == nil && appFollows(data) == "lnd" {
+		if f := appFollows(data); err == nil && (f == kind || f == "lightning") {
 			ids = append(ids, e.Name())
 		}
 	}
@@ -60,16 +61,25 @@ func (n *Node) watchLnd(ctx context.Context) {
 			return
 		case <-time.After(5 * time.Second):
 		}
-		run := unitInvocation(unitLnd)
-		if run == "" || run == handled || lndState(ctx) != "SERVER_ACTIVE" {
+		s := n.Setup()
+		unit, _ := lightningUnits(s)
+		run := unitInvocation(unit)
+		if s == nil || run == "" || run == handled {
+			continue
+		}
+		if unit == unitCln {
+			if clnStatus(ctx, s.Network).State != "ready" {
+				continue
+			}
+		} else if lndState(ctx) != "SERVER_ACTIVE" {
 			continue
 		}
 		handled = run
-		for _, id := range lndFollowers(appsDir, appConfigRoot) {
+		for _, id := range lightningFollowers(appsDir, appConfigRoot, strings.TrimSuffix(unit, ".service")) {
 			if err := restartRunningApp(ctx, id); err != nil {
-				log.Printf("lnd is active: restarting %s: %v", id, err)
+				log.Printf("Lightning is active: restarting %s: %v", id, err)
 			} else {
-				log.Printf("lnd is active: restarted %s", id)
+				log.Printf("Lightning is active: restarted %s", id)
 			}
 		}
 	}

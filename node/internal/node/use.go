@@ -24,6 +24,12 @@ func (n *Node) Use(what, value string) (api.Used, error) {
 	if err := CheckSetup(s); err != nil { // fills the defaults of a node from before the choices
 		return api.Used{}, err
 	}
+	if what == "lightning" && value != s.Lightning && n.Cluster() != nil {
+		return api.Used{}, errors.New("in a cluster every machine runs the same Lightning software; it is chosen before the cluster is made")
+	}
+	if what == "lightning" && value != s.Lightning && exists(clnKey(s.Network)) {
+		return api.Used{}, errors.New("the wallet exists; channels cannot move from lnd to Core Lightning or back without closing them all")
+	}
 	warnings, err := checkUse(s, what, value)
 	if err != nil {
 		return api.Used{}, err
@@ -54,6 +60,9 @@ func checkUse(s *api.Setup, what, value string) ([]string, error) {
 	if v := strings.TrimSpace(value); what == "keysend" && v != "on" && v != "off" {
 		return nil, fmt.Errorf("raitaro use keysend on or off, not %q", v)
 	}
+	if s.Lightning == "cln" && (what == "lnd-rest" || what == "watchtower") {
+		return nil, errors.New("this is a setting of lnd, and this node runs Core Lightning")
+	}
 	probe := *s
 	probe.ExternalIPs = slices.Clone(s.ExternalIPs)
 	applyUse(&probe, what, value)
@@ -67,7 +76,7 @@ func checkUse(s *api.Setup, what, value string) ([]string, error) {
 	switch {
 	case what == "lightning" && value == "cln" && s.Lightning != value:
 		warnings = append(warnings,
-			"Core Lightning is not part of the image yet; the wallet comes with a later release.",
+			"Core Lightning is new in Raitaro: lnd is the tested one. Apps that need lnd do not run with it.",
 			"Channels cannot move from lnd to Core Lightning later without closing them all.")
 	case what == "bitcoin" && value == "own" && s.Bitcoin != value:
 		warnings = append(warnings,
@@ -99,6 +108,11 @@ func checkUse(s *api.Setup, what, value string) ([]string, error) {
 	case what == "min-channel" && probe.MinChannel != s.MinChannel:
 		warnings = append(warnings,
 			"lnd restarts. Peers can no longer open smaller channels to this node; channels it opens itself are not limited.")
+	}
+	if s.Lightning == "cln" {
+		for i, w := range warnings {
+			warnings[i] = strings.Replace(w, "lnd restarts", "Core Lightning restarts", 1)
+		}
 	}
 	return warnings, nil
 }

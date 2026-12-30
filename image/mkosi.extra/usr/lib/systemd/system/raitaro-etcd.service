@@ -4,6 +4,11 @@ Description=Raitaro cluster votes (etcd)
 RequiresMountsFor=/data
 
 [Service]
+# Late here means the machine loses its active role.
+CPUWeight=1000
+IOWeight=1000
+# Kept in memory when bitcoind needs a lot; system.slice.d has the sum.
+MemoryMin=192M
 Type=notify
 User=etcd
 Group=etcd

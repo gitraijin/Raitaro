@@ -1,7 +1,7 @@
 # Raitaro architecture
 
 Status: beta, 2026-12-22. Steps 1 to 5 under Order are built; what is still missing is said
-where it belongs, and in [limits.md](limits.md). A cluster runs on signet only.
+where it belongs, and in [limits.md](limits.md). On mainnet every machine of a cluster confirms real bitcoin itself.
 
 Raitaro is one image that runs as a **VM**, on **bare metal**, and later in a
 **container**. It starts as a single node. Power users can join two more
@@ -282,6 +282,10 @@ Instead there is a single decision, Patroni's lock:
 - When the answer is no, the gate cuts lnd's connections and lnd is killed.
   Without any answer it is stopped after ten seconds.
 - A watchdog resets a machine whose Patroni hangs.
+- With less than 1 GB left on its data disk the active machine hands over to a
+  standby that has room. Postgres does not stop on a full disk, it only refuses
+  to write, so nobody else would notice. If it cannot even stop any more, Patroni
+  kills it after 30 seconds; what was committed is on the standby.
 
 Why rounds and not a lease with a time limit: a virtual machine that was frozen
 does not know that time has passed. The first test used a three-second lease;
@@ -434,12 +438,18 @@ with confirmed words stays the same. Differences that matter here:
 
 - The key lives in a file (`hsm_secret`) next to the database; members get it
   like lnd's certificate, when they join.
-- Its release builds may lack Postgres support; then Raitaro has to build it.
-  To be checked.
+- Its official release build has Postgres support, so Raitaro ships that build
+  (checked against the signatures of its developers) and compiles nothing.
+- **It does not lock its database.** Two instances on one database both start and
+  both write. Only the gate and the lease keep a second one from running.
+- `emergency.recover` (the channel backup) lies next to the key and is written
+  anew from the database at every start on another machine.
 - It cannot move from its default SQLite to Postgres later. As with lnd,
   Raitaro starts on Postgres.
-- Apps differ: BTCPay and RTL work with both, ThunderHub and our NWC app only
-  with lnd so far. Wallets connect differently (runes instead of macaroons).
+- Apps differ: BTCPay and our NWC app work with both, ThunderHub and LNDg only
+  with lnd, Ride The Lightning is offered with Core Lightning. Apps connect
+  differently: each gets a rune of its own (instead of a macaroon) that allows
+  only the calls it needs.
 
 The choice is made once, when the wallet is created. Channels cannot move from
 one to the other: switching means closing them and starting a new wallet. In a

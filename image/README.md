@@ -27,6 +27,7 @@ cd ../node && go test ./...
 | `mkosi.profiles/`, `mkosi.test/` | the test build (profile `test`): full sudo for the image tests |
 | `mkosi.postinst.chroot` | users with fixed numbers, removes keys made while building |
 | `fetch.sh` | Bitcoin Core and lnd, signatures checked, versions from `install/versions.env` |
+| `netmap.sh`, `netmap/` | the map of the Lightning network for Core Lightning on prune nodes, made before a release on a full node |
 | `installer/` | the system on the ISO that writes Raitaro to a disk |
 | `../container/` | Raitaro for Docker |
 | `builder/` | the build container, with the boot splash |

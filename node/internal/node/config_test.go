@@ -121,6 +121,15 @@ func TestChainConfig(t *testing.T) {
 	if !strings.Contains(lndMain, "bitcoin.mainnet=true") || strings.Contains(lndMain, "bitcoin.signet") {
 		t.Error("lnd on mainnet:\n" + lndMain)
 	}
+	if pruned := lndConf(&api.Setup{Network: "mainnet", Chain: "prune"}, "a", "p"); !strings.Contains(pruned, "\n[routing]\nrouting.assumechanvalid=true\n") {
+		t.Error("lnd on a prune node gets no map of the network:\n" + pruned)
+	}
+	if full := lndConf(&api.Setup{Network: "mainnet", Chain: "full"}, "a", "p"); strings.Contains(full, "assumechanvalid") {
+		t.Error("lnd on a full node checks every channel:\n" + full)
+	}
+	if !strings.Contains(lndMain, "\ndebuglevel=info,BTWL=error\n") {
+		t.Error("lnd floods the journal:\n" + lndMain)
+	}
 }
 
 // Bitcoin Core calls the mainnet chain "main"; the configs it reads must say

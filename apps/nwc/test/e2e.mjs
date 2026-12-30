@@ -8,6 +8,10 @@ globalThis.WebSocket ??= require('ws');
 const { NWCClient } = require('@getalby/sdk/nwc');
 const lncliB = (...a) => JSON.parse(execFileSync('podman', ['exec', 'nwc-lndb', 'lncli', '--network=regtest', ...a]).toString());
 const lncliA = (...a) => JSON.parse(execFileSync('podman', ['exec', 'nwc-lnda', 'lncli', '--network=regtest', ...a]).toString());
+const cln = process.env.LIGHTNING === 'cln';
+const clnA = (...a) => JSON.parse(execFileSync('podman', ['exec', 'nwc-lnda', 'lightning-cli', '--lightning-dir=/cln', '--network=regtest', '-k', ...a]).toString());
+const invoiceA = (sats, memo) => { if (!cln) return lncliA('addinvoice', '--amt', String(sats), '--memo', memo); const i = clnA('invoice', `amount_msat=${sats * 1000}`, `label=${memo}`, `description=${memo}`); return { payment_request: i.bolt11, r_hash: i.payment_hash }; };
+const stateA = (hash) => cln ? (clnA('listinvoices', `payment_hash=${hash}`).invoices[0].status === 'paid' ? 'SETTLED' : 'OPEN') : lncliA('lookupinvoice', hash).state;
 const invoiceB = (sats, memo = 'shop') => lncliB('addinvoice', '--amt', String(sats), '--memo', memo);
 const cli = (...a) => execFileSync('../raitaro-nwc', [...a, '--config', 'config.json']).toString();
 const link = (out) => out.match(/nostr\+walletconnect:\S+/)[0];
@@ -48,9 +52,9 @@ ok('zero-amount invoice with amount', pz.preimage && lncliB('lookupinvoice', zer
 // Self-payment: an invoice this node itself made (the hub's own Lightning
 // address, zapped by the hub's own wallets). LND routes the payment out
 // over a channel and back in; without allow_self_payment it is refused.
-const self = lncliA('addinvoice', '--amt', '21', '--memo', 'self zap');
+const self = invoiceA(21, 'self zap');
 const ps = await app.payInvoice({ invoice: self.payment_request });
-const selfSettled = lncliA('lookupinvoice', self.r_hash);
+const selfSettled = { state: stateA(self.r_hash) };
 ok('self-payment (own invoice)', ps.preimage?.length === 64 && selfSettled.state === 'SETTLED', `A: ${selfSettled.state}`);
 
 const cancel = invoiceB(200, 'wird storniert');
@@ -68,7 +72,7 @@ ok('lookup_invoice settled', lk.state === 'settled' && lk.preimage?.length === 6
 ok('other connection cannot see it', (await code(app.lookupInvoice({ payment_hash: mk.payment_hash }))) === 'NOT_FOUND');
 const lt = await app.listTransactions({ limit: 10 });
 ok('list_transactions: only own, settled', lt.transactions.length === 5 && lt.transactions.every((t) => t.type === 'outgoing'), `${lt.transactions.length} of total ${lt.total_count}`);
-const node = lncliA('lookupinvoice', mk.payment_hash);
+const node = { state: stateA(mk.payment_hash) };
 ok('invoice is on our node', node.state === 'SETTLED');
 
 let rev; try { await timed(probe.getInfo()); rev = 'answered'; } catch (e) { rev = JSON.stringify(e.relayErrors ?? e.code); }

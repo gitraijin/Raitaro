@@ -429,7 +429,7 @@ func kindNow(id string, needs []string, p placement) string {
 	switch {
 	case p.Mode == modeFollow:
 		return modeFollow
-	case p.Mode == modeOn && kind == modeFollow && needsLnd(needs):
+	case p.Mode == modeOn && kind == modeFollow && needsLightning(needs):
 		return "one"
 	}
 	return kind
@@ -437,6 +437,11 @@ func kindNow(id string, needs []string, p placement) string {
 
 func needsLnd(needs []string) bool {
 	return slices.ContainsFunc(needs, func(n string) bool { return n == "lnd" || strings.HasPrefix(n, "lnd:") })
+}
+
+// needsLightning: lnd, Core Lightning ("cln"), or whichever is there ("lightning").
+func needsLightning(needs []string) bool {
+	return needsLnd(needs) || slices.Contains(needs, "lightning") || slices.Contains(needs, "cln")
 }
 
 // choosePlace checks what the user picked against what the app can do.
@@ -447,7 +452,7 @@ func choosePlace(kind string, needs []string, r api.AppRequest, members []Member
 			mode = modeFollow
 		}
 	}
-	lnd := needsLnd(needs)
+	lnd := needsLightning(needs)
 	switch mode {
 	case modeFollow:
 		if kind != modeFollow {

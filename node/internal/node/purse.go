@@ -44,8 +44,16 @@ func (n *Node) setPurse(ctx context.Context, in api.LightningRequest) error {
 // purseOver looks whether there is too much. Without an answer of lnd it stays as it was.
 func (n *Node) purseOver(ctx context.Context, before bool) bool {
 	c, s := readPurse(), n.Setup()
-	if !c.On || s == nil || s.Chain == "witness" || s.Lightning == "cln" || n.Cluster() != nil && !n.leads() {
+	if !c.On || s == nil || s.Chain == "witness" || n.Cluster() != nil && !n.leads() {
 		return false
+	}
+	if s.Lightning == "cln" {
+		var f clnFunds
+		if clnCall(ctx, s.Network, "listfunds", nil, &f) != nil {
+			return before
+		}
+		confirmed, _, _ := f.sum()
+		return confirmed > c.Sats
 	}
 	var chain struct {
 		Confirmed sats `json:"confirmed_balance"`

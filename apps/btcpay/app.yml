@@ -5,7 +5,7 @@ id: btcpay
 name: BTCPay Server
 version: 2.5.1
 description: Accept bitcoin and Lightning payments: invoices, point of sale, crowdfunding, Lightning address.
-needs: [bitcoind, lnd]
+needs: [bitcoind, lightning]
 data: /data/apps/btcpay
 # Its data is in the node's own Postgres, which a cluster replicates: it moves
 # with the active machine and loses nothing. raitarod makes the role "btcpay"
@@ -14,7 +14,7 @@ data: /data/apps/btcpay
 # "raitaro app migrate btcpay" (docs/apps.md).
 database: [btcpayserver, nbxplorer]
 cluster: follow
-sync: [btcpay, nbxplorer, plugins]
+sync: [btcpay, nbxplorer, plugins, cln]
 shares: postgres
 # Backup: sudo raitaro app dump btcpay | gzip > btcpay.sql.gz
 dump: postgres dump.sh

@@ -124,7 +124,7 @@ func allInstalled() []string {
 // takenPorts: who uses which port, installed or not, so that two apps can
 // always live side by side.
 func takenPorts(dirs ...string) map[int]string {
-	taken := map[int]string{3000: "ThunderHub", 32838: "NBXplorer", 5433: "Postgres", 9050: "Tor", 9736: "lnd", 28332: "bitcoind", 28333: "bitcoind", 41641: "Tailscale"}
+	taken := map[int]string{3000: "ThunderHub", 32838: "NBXplorer", 5433: "Postgres", 9050: "Tor", 9736: "lnd", 3010: "Core Lightning", 28332: "bitcoind", 28333: "bitcoind", 41641: "Tailscale"}
 	for p, what := range reserved {
 		taken[p] = what
 	}

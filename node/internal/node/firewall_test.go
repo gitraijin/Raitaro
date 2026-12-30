@@ -248,7 +248,7 @@ func TestAppFollows(t *testing.T) {
 		os.MkdirAll(conf+"/"+id, 0o755)
 		os.WriteFile(conf+"/"+id+"/.env", []byte("x=1\n"), 0o600)
 	}
-	if got := lndFollowers(apps, conf); len(got) != 1 || got[0] != "thub" {
+	if got := lightningFollowers(apps, conf, "lnd"); len(got) != 1 || got[0] != "thub" {
 		t.Errorf("%v", got)
 	}
 	data, _ := os.ReadFile("../../../apps/thunderhub/app.yml")

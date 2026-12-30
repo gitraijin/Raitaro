@@ -49,6 +49,7 @@ APPS = {
     "thunderhub": tile("#12141f", THUNDERHUB),
     "tailscale": tile("#fff", logo("tailscale", 58), "#000"),
     "monitoring": tile("#fff", logo("prometheus", 70), "#000"),
+    "rtl": tile("#5e35b1", logo("rtl", 84)),
     "lndg": tile("url(#sky)", LNDG, defs=grad("sky", "#049de8", "#8bfdf2") + grad("bolt", "#ffe14d", "#ffab8a")),
 }
 STORE = {

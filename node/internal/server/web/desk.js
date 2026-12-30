@@ -123,6 +123,7 @@ function greeting() {
 }
 function lightningText(l) {
   if (l.state === 'ready') return l.synced ? t('ln.ready') : t('ln.chain')
+  if (l.state === 'chain') return t('ln.chain')
   if (l.state === 'standby') return S.cluster?.active ? t('ln.standby', { name: S.cluster.active }) : t('ln.off')
   return t(l.state === 'no-wallet' ? 'ln.no-wallet' : 'ln.starting')
 }
@@ -226,7 +227,7 @@ const WINDOWS = {
   },
   cluster: () => [t('nav.cluster'), [S.cluster, switching, clusterWidth()], clusterWindow],
   bitcoin: () => ['Bitcoin', [S.bitcoin, S.setup, logs.bitcoind, CHAIN], bitcoinWindow],
-  lightning: () => ['Lightning', [S.lightning, S.cluster?.active, logs.lnd, LND, lndForm], lightningWindow],
+  lightning: () => ['Lightning', [S.lightning, S.cluster?.active, logs[S.setup.lightning], LND, lndForm], lightningWindow],
   resources: () => [t('nav.resources'), RES.map(m => m.name), resourcesWindow],
   widgets: () => [t('widget.edit'), [chosenWidgets(), !!own()?.temperature], widgetsWindow],
   backup: () => [t('bak.title'), [BAK, adding, sshKey, newKey, history, STO?.length, APPS.length], backupWindow, 'settings'],
@@ -292,7 +293,7 @@ function ask(title, note, ok, input, danger) {
 }
 
 // --- the app store ---------------------------------------------------------------
-const SHELVES = [['pay', ['btcpay', 'nwc']], ['wallet', ['mempool', 'fulcrum', 'blindbit']], ['node', ['thunderhub', 'lndg', 'public-pool', 'monitoring', 'uptime-kuma', 'tailscale', 'backup-server']],
+const SHELVES = [['pay', ['btcpay', 'nwc']], ['wallet', ['mempool', 'fulcrum', 'blindbit']], ['node', ['thunderhub', 'rtl', 'lndg', 'public-pool', 'monitoring', 'uptime-kuma', 'tailscale', 'backup-server']],
   ['home', ['immich', 'nextcloud', 'files', 'shares', 'syncthing', 'paperless', 'stirling-pdf', 'vaultwarden', 'home-assistant', 'pihole', 'actual', 'mealie', 'memos', 'trilium', 'karakeep', 'linkwarden', 'freshrss', 'firefly-iii', 'wallos', 'ghostfolio', 'homebox', 'vikunja', 'bookstack']],
   ['media', ['artcraft', 'jellyfin', 'audiobookshelf', 'navidrome', 'komga', 'buchlover', 'romm', 'transmission', 'metube', 'seerr', 'radarr', 'sonarr', 'prowlarr']],
   ['tools', ['n8n', 'grafana', 'kimai', 'openwerkstatt', 'excalidraw', 'convertx', 'searxng', 'forgejo', 'ntfy', 'changedetection', 'it-tools']], ['ai', ['ollama', 'opencode', 'hermes', 'openclaw']]]

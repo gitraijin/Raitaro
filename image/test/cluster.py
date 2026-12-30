@@ -3,9 +3,10 @@ witness, a real channel to a stranger, payments, and things that go wrong.
 
 What must never happen: two machines whose lnd may talk to the world, a payment
 that is lost or counted twice, a channel closed by force."""
-import json, shutil, ssl, subprocess, sys, threading, time
+import json, os, shutil, ssl, subprocess, sys, threading, time
 import urllib.request
 from lan import HOST, Lan, Peer
+from ours import KIND, SETUP, address, channel, coins, connect, disconnect, open_channel, paid, pay
 from vm import VM, Web, wait
 
 IMAGE = sys.argv[1]
@@ -33,7 +34,6 @@ data = [one, two]
 
 
 def status(vm): return json.loads(vm.ssh("raitaro status --json", timeout=15))
-def ln(vm, args, timeout=60): return json.loads(vm.ssh(f"sudo raitaro ln {args}", timeout=timeout))
 def talking(vm): return int(vm.ssh(f"ss -Htn state established '( dst {HOST}:9735 or sport = :9735 )' | wc -l", timeout=5))
 def member(vm, name): return next(m for m in status(vm)["cluster"]["members"] if m["name"] == name)
 
@@ -75,7 +75,7 @@ class Payer(threading.Thread):
                 try:
                     invoice = peer.ln("addinvoice", "--amt=10")
                     self.tried += 1
-                    vm.ssh(f"sudo raitaro ln payinvoice --force --json --timeout 10s {invoice['payment_request']}", timeout=25)
+                    pay(vm, invoice["payment_request"])
                     if peer.ln("lookupinvoice", invoice["r_hash"])["state"] == "SETTLED":
                         self.paid += 1
                         self.gaps.append(time.time() - self.last); self.last = time.time()
@@ -106,54 +106,34 @@ def join_chain(vm):
     wait("chain", lambda: status(vm)["bitcoin"]["blocks"] == int(peer.btc("getblockcount")), 60)
 
 
-def channel(vm):
-    c = ln(vm, "listchannels")["channels"]
-    return c[0] if c else None
-
-
 def healthy(what, vm):
     """Same wallet, channel alive, both sides agree, nothing closed."""
     wait(what + ": channel is active", lambda: (channel(vm) or {}).get("active"), 90)
     payer.on = False; time.sleep(3)
-    paid = payer.paid
+    so_far = payer.paid
     payer.on = True
-    wait(what + ": payments go on", lambda: payer.paid > paid + 2, 60)
+    wait(what + ": payments go on", lambda: payer.paid > so_far + 2, 60)
     payer.on = False
     wait("payments in flight", lambda: not payer.busy, 60)
     def agree():
         a, b = channel(vm), peer.ln("listchannels")["channels"][0]
         # Each side counts its own commitments; after a reconnect one may be ahead.
-        return a["local_balance"] == b["remote_balance"] and abs(int(a["num_updates"]) - int(b["num_updates"])) <= 1 and not a["pending_htlcs"]
+        return a["theirs"] == int(b["local_balance"]) and not a["pending"] and abs(a.get("updates", int(b["num_updates"])) - int(b["num_updates"])) <= 1
     try:
         wait(what + ": both sides agree", agree, 60)
     except TimeoutError:
-        # Show what moved apart: the two sides' view of the channel.
-        keys = ("capacity", "local_balance", "remote_balance", "num_updates")
-        for side, c in (("ours", channel(vm)), ("stranger", peer.ln("listchannels")["channels"][0])):
-            print(f"     {side}: {({k: c.get(k) for k in keys})} pending: {c.get('pending_htlcs')}", flush=True)
+        c = peer.ln("listchannels")["channels"][0]
+        print("     ours:", channel(vm), "| stranger:", {k: c.get(k) for k in ("capacity", "local_balance", "remote_balance", "num_updates", "pending_htlcs")}, flush=True)
         raise
     def books():
-        invoices = peer.ln("listinvoices", "--max_invoices=10000")["invoices"]
-        payments = ln(vm, "listpayments --include_incomplete --max_payments=10000")["payments"]
-        return invoices, payments, sum(int(i["amt_paid_sat"]) for i in invoices if i["state"] == "SETTLED"), \
-            sum(int(p["value_sat"]) for p in payments if p["status"] == "SUCCEEDED")
+        got = {i["r_hash"]: int(i["amt_paid_sat"]) for i in peer.ln("listinvoices", "--max_invoices=10000")["invoices"] if i["state"] == "SETTLED"}
+        return got, paid(vm)
     # Read until two readings agree: a payment may still finish in between.
-    invoices, payments, settled, sent = wait("stable books", lambda: (a := books())[2:] == books()[2:] and a, 60)
+    settled, sent = wait("stable books", lambda: (a := books()) == books() and a, 60)
     if settled != sent:
-        inv = {i["r_hash"]: i for i in invoices}
-        chan = peer.ln("listchannels")["channels"][0]
-        print("     the stranger's channel moved", int(chan["local_balance"]) + int(chan["commit_fee"]) * 0 - 1_000_000, "sat to it (incl. fees paid by the opener: none)", flush=True)
-        for p in payments:
-            i = inv.get(p["payment_hash"], {})
-            if (p["status"] == "SUCCEEDED") != (i.get("state") == "SETTLED"):
-                print("     mismatch:", p["payment_hash"][:16], p["status"], p["value_sat"], [h["status"] for h in p["htlcs"]],
-                      "| invoice:", i.get("state"), i.get("amt_paid_sat"), [(h["state"], h["amt_msat"]) for h in i.get("htlcs", [])], flush=True)
-        seen = {p["payment_hash"] for p in payments}
-        for h, i in inv.items():
-            if i["state"] == "SETTLED" and h not in seen: print("     settled, no payment here:", h[:16], i["amt_paid_sat"], flush=True)
-        dups = [h for h in seen if sum(p["payment_hash"] == h for p in payments) > 1]
-        print("     duplicate payment records:", dups, flush=True)
-    check(what + ": no payment lost or doubled", settled == sent, f"{settled} {sent}")
+        for h in settled.keys() | sent.keys():
+            if settled.get(h) != sent.get(h): print("     mismatch:", h[:16], "they got", settled.get(h), "we sent", sent.get(h), flush=True)
+    check(what + ": no payment lost or doubled", settled == sent and settled, f"{len(settled)} {len(sent)}")
     check(what + ": no channel closed", not peer.ln("closedchannels")["channels"] and peer.ln("pendingchannels")["total_limbo_balance"] == "0")
     check(what + ": same identity", status(vm)["lightning"]["pubkey"] == pubkey)
     check(what + ": never two at once", not watch.both, watch.both)
@@ -182,7 +162,7 @@ def main():
     for vm in (one, two, three): vm.wait_ssh()
 
     # A single node with a wallet and a channel.
-    one.ssh("raitaro setup --chain full --network regtest --name one")
+    one.ssh(f"raitaro setup --chain full --network regtest --name one {SETUP}")
     wait("wallet", lambda: status(one)["lightning"]["state"] == "no-wallet", 120)
     join_chain(one)
     web = Web(one)
@@ -192,19 +172,19 @@ def main():
     r = web.call("POST", "/wallet/confirm", {"words": [seed["words"][i - 1] for i in seed["ask"]]})
     check("wallet", r[0] == 200, r)
     wait("lnd", lambda: status(one)["lightning"]["synced"], 60)
-    peer.btc("sendtoaddress", ln(one, "newaddress p2tr")["address"], 1); peer.mine(3)
-    wait("coins", lambda: ln(one, "walletbalance")["confirmed_balance"] != "0", 60)
+    peer.btc("sendtoaddress", address(one), 1); peer.mine(3)
+    wait("coins", lambda: coins(one) > 0, 60)
     pubkey = status(one)["lightning"]["pubkey"]
-    one.ssh(f"sudo raitaro ln connect {peer.pubkey}@{HOST}:9735")
-    ln(one, f"openchannel --node_key {peer.pubkey} --local_amt 5000000 --push_amt 1000000")
+    connect(one, peer.pubkey, f"{HOST}:9735")
+    open_channel(one, peer.pubkey, 5000000, 1000000)
     wait("funding transaction", lambda: json.loads(peer.btc("getrawmempool")), 60); peer.mine(6)
-    wait("channel", lambda: channel(one)["active"], 60)
+    wait("channel", lambda: (channel(one) or {}).get("active"), 60)
     check("single node has a channel", True)
 
     # From one machine to three.
     one.ssh("raitaro cluster init")
     active(120, [one])
-    wait("channel", lambda: channel(one)["active"], 60)
+    wait("channel", lambda: (channel(one) or {}).get("active"), 60)
     check("single node became a cluster, same wallet", status(one)["lightning"]["pubkey"] == pubkey and status(one)["cluster"]["active"] == "one")
     invite = lambda: next(w for w in one.ssh("raitaro cluster invite").split() if w.count("/") == 2)
     code = invite()
@@ -220,7 +200,7 @@ def main():
     join_chain(two)
     wait("no warnings", lambda: not status(one)["cluster"]["warnings"], 60)
     check("no warnings", True)
-    check("lnd is off on the standby", two.ssh("systemctl is-active lnd", check=False) == "inactive")
+    check("lnd is off on the standby", two.ssh(f"systemctl is-active {KIND}", check=False) == "inactive")
     addr = member_addr(one)
     reach = lambda vm, port: vm.ssh(f"timeout 3 bash -c '</dev/tcp/{addr}/{port}' 2>/dev/null && echo yes || echo no")
     sreach = lambda vm, port: vm.ssh(f"sudo timeout 3 bash -c '</dev/tcp/{addr}/{port}' 2>/dev/null && echo yes || echo no")
@@ -236,18 +216,22 @@ def main():
 
     watch, payer = Watch(), Payer()
     healthy("cluster", one)
+    if os.environ.get("PART") == "disk":
+        disk_and_clock()
+        print(f"\n{passed} checks passed, {payer.paid} payments, longest gap {max(payer.gaps):.0f}s")
+        return
 
     # The stranger dials in: the bridge carries an incoming connection like
     # any other. The outbound connection steps aside for that and comes back
     # afterwards, so the database keeps the stranger's real address -- the
     # standby needs it to find the stranger after a switchover.
     def swap(try_in: bool) -> bool:
-        one.ssh(f"sudo raitaro ln disconnect {peer.pubkey}", check=False)
+        disconnect(one, peer.pubkey)
         try:
             if try_in:
                 peer.ln("connect", f"{pubkey}@{one.ip}:9735")
             else:
-                one.ssh(f"sudo raitaro ln connect {peer.pubkey}@{HOST}:9735")
+                connect(one, peer.pubkey, f"{HOST}:9735")
             return True
         except RuntimeError:
             return False  # the other side dialled first; drop it and try again
@@ -285,7 +269,7 @@ def main():
     check("the old machine is back as standby", status(one)["cluster"]["active"] == "one" and not talking(two))
 
     failover("cut off from the others", one, lambda: lan.isolate(one, two, three))
-    check("the cut-off machine stopped lnd", one.ssh("systemctl is-active lnd", check=False) != "active")
+    check("the cut-off machine stopped lnd", one.ssh(f"systemctl is-active {KIND}", check=False) != "active")
     healthy("while cut off", two)
     lan.heal(); all_in_sync()
     healthy("cable back", two)
@@ -303,7 +287,7 @@ def main():
     two.qmp({"execute": "cont"})
     thawed = time.time()
     time.sleep(15)
-    check("thawed machine is quiet", not talking(two) and two.ssh("systemctl is-active lnd", check=False) != "active")
+    check("thawed machine is quiet", not talking(two) and two.ssh(f"systemctl is-active {KIND}", check=False) != "active")
     # A connection from before the freeze can show for a while: a thawed
     # machine needs rounds to learn that it is not active any more (etcd and
     # Patroni must rejoin), and raitarod gives up after ten seconds. What
@@ -313,7 +297,7 @@ def main():
     all_in_sync()
     healthy("after thawing", one)
 
-    for unit in ("lnd", "raitaro-etcd", "raitaro-postgres"):
+    for unit in (KIND, "raitaro-etcd", "raitaro-postgres"):
         vm = active()
         vm.ssh(f"sudo systemctl kill -s KILL {unit}")
         time.sleep(5)
@@ -363,6 +347,53 @@ def main():
     print(f"\n{passed} checks passed, {payer.paid} payments, longest gap {max(payer.gaps):.0f}s")
 
 
+def disk_and_clock():
+    """A clock that jumps, and a data disk without any room left."""
+    # Less than two hours: lnd takes a chain whose last block is older than that
+    # for outdated and waits, and nobody mines here in the meantime.
+    for what, step in (("90 minutes ahead", 5400), ("90 minutes back", -5400)):
+        for vm in (active(), other(active())):
+            role = "active machine" if vm is active() else "standby"
+            vm.ssh(f"sudo date -s @$(( $(date +%s) + {step} ))")
+            time.sleep(25)  # longer than the lease lives
+            healthy(f"clock of the {role} {what}", active())
+            all_in_sync()
+    # Little room is enough to hand over, long before anything fails.
+    vm = active()
+    t = time.time()
+    vm.ssh("sudo fallocate -l $(( $(stat -f -c %a /data) * $(stat -f -c %S /data) - 600000000 )) /data/full")
+    now = active(120, [other(vm)])
+    print(f"     little room left: {now.name} took over after {time.time() - t:.0f}s", flush=True)
+    check("little room left: nothing had failed yet", vm.ssh("sudo journalctl -b -u raitaro-postgres --no-pager | grep -c 'No space left'", check=False) == "0")
+    healthy("little room left", now)
+    vm.ssh("sudo rm -f /data/full"); join_chain(vm); all_in_sync(300)
+    for role in ("standby", "active machine"):
+        vm = active() if role == "active machine" else other(active())
+        print("     before:", vm.ssh("df -h /data | tail -1"), flush=True)
+        # Root may also take what is kept back for root.
+        vm.ssh("sudo sh -c 'fallocate -l $(( $(stat -f -c %f /data) * $(stat -f -c %S /data) )) /data/full; cat /dev/zero >> /data/full' 2>/dev/null; true", timeout=300)
+        print("     full:  ", vm.ssh("df -h /data | tail -1", check=False), flush=True)
+        t = time.time()
+        # Postgres keeps files ready for what it writes next. Use them up, then
+        # it really runs out of room.
+        for _ in range(30):
+            vm.ssh("sudo sh -c 'cat /dev/zero >> /data/full' 2>/dev/null; true", timeout=60)
+            try:
+                active(5).ssh("sudo runuser -u postgres -- psql -qtc 'SELECT pg_current_xact_id()' -c 'SELECT pg_switch_wal()' >/dev/null 2>&1", check=False, timeout=5)
+            except Exception:
+                pass  # nobody is active at the moment, or the commit waits
+            time.sleep(1)
+        now = active(240, [other(vm)])
+        print(f"     disk of the {role} full: {now.name} is active after {time.time() - t:.0f}s;",
+              vm.ssh("sudo journalctl -b -u raitaro-postgres --no-pager | grep -c 'No space left'", check=False), "times no space on", vm.name, flush=True)
+        check(f"disk of the {role} full: it really was", vm.ssh("sudo journalctl -b -u raitaro-postgres --no-pager | grep -c 'No space left'", check=False) not in ("", "0"))
+        healthy(f"disk of the {role} full", now)
+        vm.ssh("sudo rm -f /data/full", timeout=60)
+        join_chain(vm)  # bitcoind has stopped for want of room, and forgot who to ask
+        all_in_sync(300)
+        healthy(f"room again on the {role}", active())
+
+
 def member_addr(vm): return json.loads(vm.ssh("sudo cat /var/lib/raitaro/private/cluster.json"))["net"] + "1"
 
 
@@ -373,7 +404,7 @@ def dump():
             print(vm.ssh("raitaro status; systemctl --failed --no-pager --plain | head;"
                          "sudo journalctl -b -p warning --no-pager -u raitaro-etcd | tail -15 | cut -c1-300;"
                          "sudo journalctl -b -p warning --no-pager -u raitaro-postgres | tail -25 | cut -c1-300;"
-                         "sudo journalctl -b --no-pager -u raitarod -u raitaro-postgres | grep -v pam_unix | tail -30 | cut -c1-250; sudo journalctl -b --no-pager -u lnd | grep -E 'ERR|CRT|systemd' | grep -v bootstrap | tail -10 | cut -c1-300", check=False, timeout=30))
+                         "sudo journalctl -b --no-pager -u raitarod -u raitaro-postgres | grep -v pam_unix | tail -30 | cut -c1-250; sudo journalctl -b --no-pager -u lnd -u cln | grep -E 'ERR|CRT|BROKEN|systemd' | grep -v bootstrap | tail -14 | cut -c1-300", check=False, timeout=30))
         except Exception as e:
             print("no details:", e)
 

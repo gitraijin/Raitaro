@@ -1,7 +1,8 @@
-// raitaro-nwc: Nostr Wallet Connect (NIP-47) for a Raitaro node's own lnd.
+// raitaro-nwc: Nostr Wallet Connect (NIP-47) for a Raitaro node's own
+// Lightning, lnd or Core Lightning.
 // Apps (Kinko, Fujin Air, ...) get a link with a budget; payments run through
-// a private relay built into this program and an lnd macaroon that can pay and
-// make invoices, nothing else.
+// a private relay built into this program and a macaroon or rune that can pay
+// and make invoices, nothing else.
 package main
 
 import (
@@ -262,11 +263,11 @@ func serve(cfg *Config) {
 	if err != nil {
 		log.Fatal(err)
 	}
-	lnd, err := newLND(cfg)
+	node, err := newNode(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
-	s := newService(cfg, store, lnd)
+	s := newService(cfg, store, node)
 	s.publishInfo()
 	s.resume()
 	if err := s.serveControl(); err != nil {

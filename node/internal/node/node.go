@@ -46,7 +46,7 @@ const (
 
 // LogUnits are the services whose log a client may read.
 var LogUnits = map[string]string{
-	"bitcoind": unitBitcoin, "postgres": unitPostgres, "lnd": unitLnd,
+	"bitcoind": unitBitcoin, "postgres": unitPostgres, "lnd": unitLnd, "cln": unitCln,
 	"tor": "tor@default.service", "raitarod": "raitarod.service", "etcd": unitEtcd,
 }
 
@@ -69,14 +69,16 @@ type Node struct {
 	cluster *Cluster
 
 	fingerprint string       // of the certificate that is served; see SetFingerprint
-	confirmed   atomic.Int64 // when this machine was last confirmed as active, see lease.go
+	confirmed   atomic.Int64 // when this machine was last confirmed as active, on the clock of lease.go
 	switching   atomic.Bool  // a planned switch is running: do not start lnd
 	handedOver  atomic.Bool  // lnd is stopped, another machine is about to start it
 	removed     atomic.Bool
 
 	lastAccess   string // the access chain last applied, see firewall.go
 	lastAccessAt time.Time
-	dbReady      bool // only touched by Run
+	dbReady      string      // the database that is there; only touched by Run
+	clnWaits     atomic.Bool // a new Core Lightning wallet waits for the chain, see clnUsed
+	clnDB        atomic.Bool // its database is there, a wallet can be made
 	lastFiles    time.Time
 
 	walletMu sync.Mutex // one wallet operation at a time
@@ -173,6 +175,19 @@ func (n *Node) Setup() *api.Setup {
 	return &s
 }
 
+// checkDisk refuses a data disk that is too small for what it has to hold.
+func checkDisk(chain, network string, pruneGB int, total uint64) error {
+	switch {
+	// Chainstate, indexes, database and logs need room next to the blocks.
+	case chain == "prune" && network != "regtest" && total < uint64(pruneGB+20)*1e9:
+		return fmt.Errorf("the data disk has %d GB; keeping %d GB of blocks needs at least %d GB", total/1e9, pruneGB, pruneGB+20)
+	// The whole chain, and the database of the wallet on the same disk.
+	case chain == "full" && network == "mainnet" && total < uint64(MinMainnetFullGB)*1e9:
+		return fmt.Errorf("the data disk has %d GB; a full mainnet node needs at least %d GB", total/1e9, MinMainnetFullGB)
+	}
+	return nil
+}
+
 // Configure stores the choices of the first setup. It works once.
 func (n *Node) Configure(s api.Setup) (api.SetupReply, error) {
 	if err := CheckSetup(&s); err != nil {
@@ -181,20 +196,9 @@ func (n *Node) Configure(s api.Setup) (api.SetupReply, error) {
 	if !dataReady() {
 		return api.SetupReply{}, errors.New("the data disk is not ready")
 	}
-	if s.Chain == "prune" {
-		total, _ := disk()
-		// Chainstate, indexes, database and logs need room next to the blocks.
-		if s.Network != "regtest" && total < uint64(s.PruneGB+20)*1e9 {
-			return api.SetupReply{}, fmt.Errorf("the data disk has %d GB; keeping %d GB of blocks needs at least %d GB",
-				total/1e9, s.PruneGB, s.PruneGB+20)
-		}
-	} else if s.Network == "mainnet" {
-		// The whole chain, and the database of the wallet on the same disk.
-		total, _ := disk()
-		if total < uint64(MinMainnetFullGB)*1e9 {
-			return api.SetupReply{}, fmt.Errorf("the data disk has %d GB; a full mainnet node needs at least %d GB",
-				total/1e9, MinMainnetFullGB)
-		}
+	total, _ := disk()
+	if err := checkDisk(s.Chain, s.Network, s.PruneGB, total); err != nil {
+		return api.SetupReply{}, err
 	}
 	reply := api.SetupReply{Encrypt: s.Encrypt}
 	if s.Encrypt != "" && s.Encrypt != "off" {
@@ -286,6 +290,8 @@ func (n *Node) Run(ctx context.Context) {
 	go n.runPeer(ctx)
 	go n.runPlacements(ctx)
 	go n.watchStorage(ctx)
+	go n.watchFullDisk(ctx)
+	go n.watchPatroni(ctx)
 	go n.watchBackups(ctx)
 	go n.watchTroubles(ctx)
 	go n.watchStores(ctx)
@@ -381,16 +387,46 @@ func (n *Node) reconcileServices(ctx context.Context, s *api.Setup, c *Cluster) 
 		}
 		return nil
 	}
-	if !n.dbReady {
-		if err := ensureDatabase(ctx, "lnd"); err != nil {
+	unit, other := lightningUnits(s)
+	if unitState(other) == "active" { // chosen anew, before there was a wallet
+		if err := systemctl(ctx, "stop", other); err != nil {
 			return err
 		}
-		n.dbReady = true
 	}
-	if b := bitcoinStatus(ctx); !b.Ready || n.switching.Load() || !n.Active() {
+	if db := cmpOr(s.Lightning, "lnd"); n.dbReady != db {
+		if err := ensureDatabase(ctx, db); err != nil {
+			return err
+		}
+		n.dbReady = db
+		n.clnDB.Store(db == "cln")
+	}
+	if unit == unitCln && !exists(clnKey(s.Network)) {
+		return nil // it would make a key of its own
+	}
+	if unit == unitCln {
+		if err := clnGoOn(ctx, s.Network); err != nil {
+			return err
+		}
+	}
+	b := bitcoinStatus(ctx)
+	if !b.Ready || n.switching.Load() || !n.Active() {
 		return nil
 	}
-	return ensureStarted(ctx, unitLnd)
+	if unit == unitCln && b.Syncing {
+		used, err := clnUsed(ctx)
+		if err != nil {
+			return err
+		}
+		if !used {
+			n.clnWaits.Store(true)
+			return nil
+		}
+	}
+	n.clnWaits.Store(false)
+	if state := unitState(unit); unit == unitCln && (state == "inactive" || state == "failed") {
+		putClnMap(s.Network, s.Chain)
+	}
+	return ensureStarted(ctx, unit)
 }
 
 func writeConfigs(s *api.Setup, c *Cluster) (changed []string, err error) {
@@ -431,6 +467,10 @@ func writeConfigs(s *api.Setup, c *Cluster) (changed []string, err error) {
 	if c == nil { // see onion.go: no onion for a cluster yet
 		onion = lndOnion()
 	}
+	if s.Lightning == "cln" {
+		write(unitCln, clnDir+"/config", clnConf(s, alias, password, onion), "cln")
+		return changed, err
+	}
 	write(unitLnd, lndDir+"/lnd.conf", lndConf(s, alias, password, onion), "lnd")
 	if err != nil {
 		return nil, err
@@ -454,6 +494,7 @@ func makeDirs() error {
 		{dataDir + "/bitcoin", "bitcoin", 0o750},
 		{dataDir + "/postgres", "postgres", 0o700},
 		{lndDir, "lnd", 0o750},
+		{clnDir, "cln", 0o750},
 		{dataDir + "/etcd", "etcd", 0o700},
 	} {
 		uid, gid, err := ids(d.owner)
@@ -666,8 +707,9 @@ func (n *Node) Status(ctx context.Context) api.Status {
 	if s.Setup.Chain == "witness" {
 		return s
 	}
+	unit, _ := lightningUnits(s.Setup)
 	for _, u := range []struct{ name, unit string }{
-		{"bitcoind", unitBitcoin}, {"postgres", unitPostgres}, {"lnd", unitLnd}, {"tor", LogUnits["tor"]},
+		{"bitcoind", unitBitcoin}, {"postgres", unitPostgres}, {strings.TrimSuffix(unit, ".service"), unit}, {"tor", LogUnits["tor"]},
 	} {
 		st := unitState(u.unit)
 		s.Services = append(s.Services, api.Service{Name: u.name, State: st})
@@ -679,7 +721,13 @@ func (n *Node) Status(ctx context.Context) api.Status {
 	if s.Cluster != nil && !n.Active() {
 		s.Lightning = api.Lightning{State: "standby"}
 	} else {
-		s.Lightning = lightningStatus(ctx, s.Setup.Network)
+		s.Lightning = lightningStatus(ctx, s.Setup)
+		switch st := s.Lightning.State; {
+		case st == "starting" && n.clnWaits.Load():
+			s.Lightning.State = "chain"
+		case st == "no-wallet" && s.Setup.Lightning == "cln" && !n.clnDB.Load():
+			s.Lightning.State = "waiting"
+		}
 	}
 	return s
 }

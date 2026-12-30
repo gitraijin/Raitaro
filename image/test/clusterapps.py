@@ -7,6 +7,7 @@ data is lost in a planned switch, an added app gets out of its box, a witness
 decides what the others run. Needs the internet for the images."""
 import base64, json, re, ssl, subprocess, sys, time, urllib.request
 from lan import HOST, Lan
+from ours import SETUP
 from vm import VM, Web, sh, wait
 
 IMAGE, VIP, passed = sys.argv[1], "10.55.0.99", 0
@@ -50,7 +51,7 @@ def followed(vm, off=None):
 def main():
     for vm in (one, two, three): vm.start()
     for vm in (one, two, three): vm.wait_ssh()
-    one.ssh("raitaro setup --chain full --network regtest --name one")
+    one.ssh(f"raitaro setup --chain full --network regtest --name one {SETUP}")
     wait("wallet", lambda: status(one)["lightning"]["state"] == "no-wallet", 120)
     web = Web(one)
     code = next(l.split("Code")[1].split()[0] for l in one.ssh("raitaro pair").splitlines() if "Code" in l)

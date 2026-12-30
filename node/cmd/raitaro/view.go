@@ -66,6 +66,8 @@ func statusLines(s api.Status, st style) []string {
 				sync = st.warn("waiting for the chain")
 			}
 			row("lightning", sync+fmt.Sprintf(" - %d channels - %d peers", l.Channels, l.Peers))
+		case "chain":
+			row("lightning", st.warn("waiting for the chain"))
 		case "no-wallet":
 			row("lightning", st.warn("no wallet yet"))
 		default:

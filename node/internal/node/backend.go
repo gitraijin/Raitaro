@@ -74,10 +74,14 @@ func bitcoinStatus(ctx context.Context) (b api.Bitcoin) {
 		return b
 	}
 	b = api.Bitcoin{Ready: true, Blocks: info.Blocks, Headers: info.Headers, Progress: info.VerificationProgress,
-		Syncing: info.InitialBlockDownload, Pruned: info.Pruned, Size: info.SizeOnDisk}
+		Syncing: info.InitialBlockDownload || behind(info.Blocks, info.Headers), Pruned: info.Pruned, Size: info.SizeOnDisk}
 	bitcoinRPC(ctx, "getconnectioncount", &b.Peers)
 	return b
 }
+
+// behind: Core calls the first sync done as soon as its tip is less than a day
+// old, which can still be 150 blocks short. A few blocks are everyday life.
+func behind(blocks, headers int64) bool { return headers-blocks > 6 }
 
 // recentBitcoin is bitcoinStatus for people who look: while bitcoind catches up
 // it lets a question wait for seconds, and a page must not stand still that
@@ -194,7 +198,11 @@ func lndState(ctx context.Context) string {
 	return r.State
 }
 
-func lightningStatus(ctx context.Context, network string) api.Lightning {
+func lightningStatus(ctx context.Context, s *api.Setup) api.Lightning {
+	network := s.Network
+	if s.Lightning == "cln" {
+		return clnStatus(ctx, network)
+	}
 	switch lndState(ctx) {
 	case "":
 		return api.Lightning{State: "waiting"}
@@ -232,11 +240,15 @@ type pendingSeed struct {
 func (n *Node) NewSeed(ctx context.Context) (*api.Seed, error) {
 	n.walletMu.Lock()
 	defer n.walletMu.Unlock()
-	if s := n.Setup(); s != nil && s.Lightning == "cln" {
-		return nil, errors.New("Core Lightning is not part of the image yet; change the choice back with: raitaro use lightning lnd")
-	}
 	if n.Cluster() != nil && !n.Active() {
 		return nil, errors.New("make the wallet on the active machine")
+	}
+	if s := n.Setup(); s != nil && s.Lightning == "cln" {
+		seed, err := n.clnNewSeed(ctx, s.Network)
+		if err != nil {
+			return nil, err
+		}
+		return n.offerSeed(seed.words)
 	}
 	switch st := lndState(ctx); st {
 	case "NON_EXISTING":
@@ -254,9 +266,14 @@ func (n *Node) NewSeed(ctx context.Context) (*api.Seed, error) {
 	if len(r.Words) != 24 {
 		return nil, errors.New("lnd returned an unexpected seed")
 	}
+	return n.offerSeed(r.Words)
+}
+
+// offerSeed remembers the words until three of them have come back.
+func (n *Node) offerSeed(words []string) (*api.Seed, error) {
 	var ask []int
 	for len(ask) < 3 {
-		i, err := rand.Int(rand.Reader, big.NewInt(24))
+		i, err := rand.Int(rand.Reader, big.NewInt(int64(len(words))))
 		if err != nil {
 			return nil, err
 		}
@@ -266,9 +283,9 @@ func (n *Node) NewSeed(ctx context.Context) (*api.Seed, error) {
 	}
 	slices.Sort(ask)
 	n.mu.Lock()
-	n.seed = &pendingSeed{words: r.Words, ask: ask, expires: time.Now().Add(time.Hour)}
+	n.seed = &pendingSeed{words: words, ask: ask, expires: time.Now().Add(time.Hour)}
 	n.mu.Unlock()
-	return &api.Seed{Words: r.Words, Ask: ask}, nil
+	return &api.Seed{Words: words, Ask: ask}, nil
 }
 
 func (n *Node) ConfirmSeed(ctx context.Context, words []string) error {
@@ -283,14 +300,13 @@ func (n *Node) ConfirmSeed(ctx context.Context, words []string) error {
 	if !seed.matches(words) {
 		return errors.New("the words do not match, check your notes")
 	}
-	password, err := secret("lnd-wallet-password")
-	if err != nil {
-		return err
+	var err error
+	if s := n.Setup(); s != nil && s.Lightning == "cln" {
+		err = n.clnMakeWallet(ctx, s.Network, seed.words)
+		defer n.wake()
+	} else {
+		err = initLnd(ctx, seed.words)
 	}
-	err = lndREST(ctx, "POST", "/v1/initwallet", "", map[string]any{
-		"wallet_password":      base64.StdEncoding.EncodeToString([]byte(password)),
-		"cipher_seed_mnemonic": seed.words,
-	}, nil)
 	if err != nil {
 		return err
 	}
@@ -305,6 +321,17 @@ func (n *Node) ConfirmSeed(ctx context.Context, words []string) error {
 	return err
 }
 
+func initLnd(ctx context.Context, words []string) error {
+	password, err := secret("lnd-wallet-password")
+	if err != nil {
+		return err
+	}
+	return lndREST(ctx, "POST", "/v1/initwallet", "", map[string]any{
+		"wallet_password":      base64.StdEncoding.EncodeToString([]byte(password)),
+		"cipher_seed_mnemonic": words,
+	}, nil)
+}
+
 // RestoreWallet brings back a lost node's wallet: lnd rescans the chain for
 // its on-chain funds, and with the channel backup it asks every former
 // channel partner to close; the channel funds then come back on-chain.
@@ -315,17 +342,22 @@ func (n *Node) RestoreWallet(ctx context.Context, words []string, backup []byte)
 	switch {
 	case s == nil:
 		return errors.New("set up the node first")
-	case s.Lightning != "lnd":
-		return errors.New("a restore needs lnd as the lightning choice")
 	case s.Wallet:
 		return errors.New("the wallet already exists")
 	case n.Cluster() != nil && !n.Active():
 		return errors.New("restore on the active machine")
-	case len(words) != 24:
-		return errors.New("give all 24 words, in order")
 	}
 	for i, w := range words {
 		words[i] = strings.ToLower(strings.TrimSpace(w))
+	}
+	if s.Lightning == "cln" {
+		if err := n.clnRestore(ctx, s.Network, words, backup); err != nil {
+			return err
+		}
+		return n.hasWallet()
+	}
+	if len(words) != 24 {
+		return errors.New("give all 24 words, in order")
 	}
 	switch st := lndState(ctx); st {
 	case "NON_EXISTING":
@@ -353,6 +385,12 @@ func (n *Node) RestoreWallet(ctx context.Context, words []string, backup []byte)
 	if err := lndREST(ctx, "POST", "/v1/initwallet", "", req, nil); err != nil {
 		return err
 	}
+	return n.hasWallet()
+}
+
+// hasWallet fixes the choice of the Lightning software.
+func (n *Node) hasWallet() error {
+	defer n.wake()
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if n.setup != nil {

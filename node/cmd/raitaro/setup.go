@@ -49,6 +49,7 @@ func setup(args []string, p *prompt) error {
 	f.StringVar(&s.Name, "name", "", "name of the node")
 	f.StringVar(&s.Network, "network", "signet", "signet, mainnet (needs --accept-test-build) or regtest")
 	f.BoolVar(&s.AcceptTestBuild, "accept-test-build", false, "confirm mainnet: real bitcoin on a test build, small amounts")
+	f.StringVar(&s.Lightning, "lightning", "", "lnd or cln (Core Lightning); fixed once there is a wallet")
 	f.StringVar(&s.Encrypt, "encrypt", "", "disk encryption: off, tpm, tpm-pin or passphrase")
 	f.StringVar(&s.EncryptPass, "encrypt-pass", "", "passphrase for an encrypted disk")
 	f.StringVar(&s.EncryptPin, "encrypt-pin", "", "PIN for a tpm-pin encrypted disk")
@@ -86,7 +87,7 @@ func setup(args []string, p *prompt) error {
 				return errors.New("that is not a number")
 			}
 		}
-		fmt.Fprintf(p.out, "\n  Lightning: lnd (the tested one) or Core Lightning.\n"+
+		fmt.Fprintf(p.out, "\n  Lightning: lnd (the tested one) or cln (Core Lightning, new here).\n"+
 			"  Channels cannot move from one to the other later\n"+
 			"  without closing them all.\n")
 		if s.Lightning, err = p.ask("lightning: lnd or cln", "lnd"); err != nil {
@@ -162,11 +163,12 @@ func wallet(p *prompt) error {
 	if err := client.Call("POST", "/wallet/seed", nil, &seed); err != nil {
 		return err
 	}
-	fmt.Fprint(p.out, "\n  These 24 words are your wallet. Write them on paper, in this order.\n"+
-		"  They are shown only now and stored nowhere as words.\n\n")
-	for row := range 6 {
+	fmt.Fprintf(p.out, "\n  These %d words are your wallet. Write them on paper, in this order.\n"+
+		"  They are shown only now.\n\n", len(seed.Words))
+	rows := len(seed.Words) / 4
+	for row := range rows {
 		for col := range 4 {
-			i := row + col*6
+			i := row + col*rows
 			fmt.Fprintf(p.out, "  %2d %-11s", i+1, seed.Words[i])
 		}
 		fmt.Fprintln(p.out)
@@ -257,7 +259,7 @@ func walletFolder(what string, args []string) error {
 	return nil
 }
 
-// channelBackup writes lnd's channel.backup to stdout, for backups off the
+// channelBackup writes lnd's channel.backup (or what Core Lightning has for it) to stdout, for backups off the
 // machine: sudo raitaro wallet channel-backup > raitaro-channel.backup
 func channelBackup() error {
 	if os.Geteuid() != 0 {
@@ -270,7 +272,11 @@ func channelBackup() error {
 	if s.Setup == nil {
 		return errors.New("the node is not set up")
 	}
-	data, err := os.ReadFile("/data/lnd/data/chain/bitcoin/" + s.Setup.Network + "/channel.backup")
+	file := "/data/lnd/data/chain/bitcoin/" + s.Setup.Network + "/channel.backup"
+	if s.Setup.Lightning == "cln" {
+		file = "/data/cln/" + strings.Replace(s.Setup.Network, "mainnet", "bitcoin", 1) + "/emergency.recover"
+	}
+	data, err := os.ReadFile(file)
 	if err != nil {
 		return fmt.Errorf("no channel backup yet: %w", err)
 	}
@@ -291,7 +297,7 @@ func walletRestore(p *prompt, args []string) error {
 			return err
 		}
 	}
-	fmt.Fprintln(p.out, "\n  The 24 words of the wallet, in order, separated by spaces.")
+	fmt.Fprintln(p.out, "\n  The words of the wallet (24 with lnd, 12 with Core Lightning), in order, separated by spaces.")
 	if backup == nil {
 		fmt.Fprintln(p.out, "  Without a channel backup only the on-chain funds come back; channel funds need it.")
 	}
@@ -303,7 +309,7 @@ func walletRestore(p *prompt, args []string) error {
 	if err := client.CallSlow("POST", "/wallet/restore", api.WalletRestore{Words: words, Backup: backup}, nil); err != nil {
 		return err
 	}
-	fmt.Fprintln(p.out, "\n  Restored. lnd now scans the chain for the wallet's funds; with the backup it")
+	fmt.Fprintln(p.out, "\n  Restored. The node now scans the chain for the wallet's funds; with the backup it")
 	fmt.Fprintln(p.out, "  asks the former channel partners to close, and the channel funds come back on-chain.")
 	return nil
 }

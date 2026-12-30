@@ -177,7 +177,7 @@ function walletGroups() {
 function lightningWindow() {
   const l = S.lightning
   if (S.setup.chain === 'witness') return h('p', { className: 'lead' }, t('app.blocked.witness'))
-  if (l.state === 'no-wallet') return [h('p', { className: 'lead' }, t('ln.wallet.text')), btn(t('seed.create'), createWallet)]
+  if (l.state === 'no-wallet') return [h('p', { className: 'lead' }, wordCount(t('ln.wallet.text'), S.setup.lightning === 'cln' ? 12 : 24)), btn(t('seed.create'), createWallet)]
   if (lnThere() && !LND) updateLightning('loud').then(renderDesk).catch(() => {})
   return [
     ...lnThere() ? LND ? walletGroups() : [h('p', {}, t('res.wait'))] : [],
@@ -186,7 +186,7 @@ function lightningWindow() {
       l.state === 'ready' && [t('peers'), num(l.peers)],
       LND?.alias && [t('ln.alias'), LND.alias],
     ]), LND?.pubkey && copyRow(t('ln.uri'), LND.uris?.[0] || LND.pubkey)),
-    logBox('lnd', '/logs/lnd?lines=200'),
+    logBox(S.setup.lightning, `/logs/${S.setup.lightning}?lines=200`),
   ]
 }
 // Looks in while somebody waits for an invoice, and for new blocks.

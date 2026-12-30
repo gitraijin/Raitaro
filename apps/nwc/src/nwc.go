@@ -17,11 +17,11 @@ import (
 	"fiatjaf.com/nostr/nip44"
 )
 
-// Service answers NIP-47 requests for the node's lnd.
+// Service answers NIP-47 requests for the node.
 type Service struct {
 	cfg   *Config
 	store *Store
-	lnd   *LND
+	node  Node
 	relay *Relay
 	sk    nostr.SecretKey
 	pk    nostr.PubKey
@@ -43,8 +43,8 @@ func nerr(code, format string, a ...any) *nwcError {
 	return &nwcError{Code: code, Message: fmt.Sprintf(format, a...)}
 }
 
-func newService(cfg *Config, store *Store, lnd *LND) *Service {
-	s := &Service{cfg: cfg, store: store, lnd: lnd, sk: store.serviceKey(), seen: map[nostr.ID]time.Time{}}
+func newService(cfg *Config, store *Store, node Node) *Service {
+	s := &Service{cfg: cfg, store: store, node: node, sk: store.serviceKey(), seen: map[nostr.ID]time.Time{}}
 	s.pk = s.sk.Public()
 	s.relay = newRelay(cfg.RelayURL, store, s.pk, s.handle)
 	return s
@@ -257,7 +257,7 @@ func (s *Service) payInvoice(ctx context.Context, conn Connection, p map[string]
 	if invoice == "" {
 		return nil, nerr("OTHER", "invoice missing")
 	}
-	pr, err := s.lnd.decode(ctx, invoice)
+	pr, err := s.node.decode(ctx, invoice)
 	if err != nil {
 		return nil, nerr("OTHER", "not a valid invoice: %v", err)
 	}
@@ -321,13 +321,13 @@ func (s *Service) payInvoice(ctx context.Context, conn Connection, p map[string]
 	if pr.NumMsat == 0 {
 		payAmount = amount
 	}
-	pay, err := s.lnd.pay(ctx, invoice, payAmount, fee, s.cfg.PayTimeout)
+	pay, err := s.node.pay(ctx, invoice, payAmount, fee, s.cfg.PayTimeout)
 	return s.finish(conn, entry, pay, err)
 }
 
 // finish books a payment's outcome: releases the reservation, counts what it cost.
 func (s *Service) finish(conn Connection, entry Entry, pay Payment, err error) (any, *nwcError) {
-	var le *lndError
+	var le *nodeError
 	switch {
 	case err == nil && pay.Status == "SUCCEEDED":
 		cost := int64(pay.ValueMsat) + int64(pay.FeeMsat)
@@ -358,7 +358,7 @@ func (s *Service) finish(conn Connection, entry Entry, pay Payment, err error) (
 		return nil, nerr("PAYMENT_FAILED", "%s", humanFailure(reason))
 
 	default:
-		// Unknown outcome (timeout, connection to lnd lost): the payment may still
+		// Unknown outcome (timeout, connection to the node lost): the payment may still
 		// go through. Keep the reservation and follow it until it is final.
 		go s.follow(conn, entry)
 		return nil, nerr("OTHER", "payment still in flight; check later with lookup_invoice")
@@ -395,16 +395,16 @@ func humanFailure(reason string) string {
 func (s *Service) follow(conn Connection, entry Entry) {
 	for attempt := 0; ; attempt++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-		pay, err := s.lnd.track(ctx, entry.PaymentHash)
+		pay, err := s.node.track(ctx, entry.PaymentHash)
 		cancel()
 		if err == nil && (pay.Status == "SUCCEEDED" || pay.Status == "FAILED") {
 			s.finish(conn, entry, pay, nil)
 			log.Printf("nwc: payment %s of %s is final: %s", entry.PaymentHash[:12], conn.Name, pay.Status)
 			return
 		}
-		var le *lndError
+		var le *nodeError
 		if errors.As(err, &le) && le.Status == 404 {
-			// lnd never got it: nothing was paid.
+			// The node never got it: nothing was paid.
 			s.finish(conn, entry, Payment{Status: "FAILED", Failure: "not sent"}, nil)
 			return
 		}
@@ -431,7 +431,7 @@ func (s *Service) resume() {
 // ---------------------------------------------------------------- balance, budget, info
 
 func (s *Service) getBalance(ctx context.Context, conn Connection) (any, *nwcError) {
-	bal, err := s.lnd.balanceMsat(ctx)
+	bal, err := s.node.balanceMsat(ctx)
 	if err != nil {
 		return nil, nerr("INTERNAL", "%v", err)
 	}
@@ -464,7 +464,7 @@ func (s *Service) getBudget(conn Connection) any {
 }
 
 func (s *Service) getInfo(ctx context.Context, conn Connection) (any, *nwcError) {
-	info, err := s.lnd.info(ctx)
+	info, err := s.node.info(ctx)
 	if err != nil {
 		return nil, nerr("INTERNAL", "%v", err)
 	}
@@ -491,7 +491,7 @@ func (s *Service) makeInvoice(ctx context.Context, conn Connection, p map[string
 		return nil, nerr("OTHER", "amount (msat) must be more than 0")
 	}
 	desc := str(p, "description")
-	inv, hash, err := s.lnd.addInvoice(ctx, amount, desc, str(p, "description_hash"), num(p, "expiry"))
+	inv, hash, err := s.node.addInvoice(ctx, amount, desc, str(p, "description_hash"), num(p, "expiry"))
 	if err != nil {
 		return nil, nerr("OTHER", "%v", err)
 	}
@@ -504,12 +504,12 @@ func (s *Service) makeInvoice(ctx context.Context, conn Connection, p map[string
 	return transaction(e), nil
 }
 
-// refresh asks lnd about an incoming invoice that is not settled yet.
+// refresh asks the node about an incoming invoice that is not settled yet.
 func (s *Service) refresh(ctx context.Context, e Entry) Entry {
 	if e.Type != "incoming" || e.State != "pending" {
 		return e
 	}
-	inv, err := s.lnd.lookupInvoice(ctx, e.PaymentHash)
+	inv, err := s.node.lookupInvoice(ctx, e.PaymentHash)
 	if err != nil {
 		return e
 	}
@@ -534,7 +534,7 @@ func (s *Service) lookupInvoice(ctx context.Context, conn Connection, p map[stri
 		if inv == "" {
 			return nil, nerr("OTHER", "payment_hash or invoice needed")
 		}
-		pr, err := s.lnd.decode(ctx, inv)
+		pr, err := s.node.decode(ctx, inv)
 		if err != nil {
 			return nil, nerr("OTHER", "not a valid invoice")
 		}

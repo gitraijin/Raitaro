@@ -11,6 +11,7 @@ BIN=/usr/lib/postgresql/17/bin
 cat > /run/raitaro-pg/pg_hba.conf <<'EOF'
 local all postgres peer
 local lnd lnd peer
+local cln cln peer
 local "/^(btcpayserver|nbxplorer)[a-z0-9]*$" btcpay scram-sha-256
 EOF
 exec $BIN/postgres -c listen_addresses= -c unix_socket_directories=/run/raitaro-pg -c max_connections=200 \

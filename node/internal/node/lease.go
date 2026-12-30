@@ -8,6 +8,8 @@ import (
 	"time"
 )
 
+// In this file lnd stands for Core Lightning, too.
+//
 // Two lnd with the same wallet can lose the channels' money. What keeps an old
 // one quiet when another machine takes over:
 //
@@ -24,9 +26,16 @@ const (
 	leaseGiveUp = 10 * time.Second
 )
 
+// The wall clock may jump, and one set back would keep an old answer fresh for
+// hours. This one only runs forward. It starts at an hour, so that zero, never
+// confirmed, is long ago from the first moment on.
+var started = time.Now().Add(-time.Hour)
+
+func sinceStart() time.Duration { return time.Since(started) }
+
 // Active: this machine was confirmed as the active one just now.
 func (n *Node) Active() bool {
-	return time.Since(time.Unix(0, n.confirmed.Load())) < leaseLife
+	return sinceStart()-time.Duration(n.confirmed.Load()) < leaseLife
 }
 
 // confirm asks whether lnd may run here. sure = false means nobody could say.
@@ -74,19 +83,19 @@ func (n *Node) runLease(ctx context.Context) {
 		n.gate.end(round, yes)
 		switch {
 		case yes:
-			n.confirmed.Store(time.Now().UnixNano())
+			n.confirmed.Store(int64(sinceStart()))
 			if !was {
 				was = true
 				log.Print("this machine is active")
 				n.wake()
 			}
-		case sure || time.Since(time.Unix(0, n.confirmed.Load())) > leaseGiveUp:
+		case sure || sinceStart()-time.Duration(n.confirmed.Load()) > leaseGiveUp:
 			if was {
 				was = false
 				log.Print("this machine is not active any more")
 			}
 			n.confirmed.Store(0)
-			killLnd(ctx)
+			killLightning(ctx)
 		}
 		select {
 		case <-ctx.Done():
@@ -97,13 +106,16 @@ func (n *Node) runLease(ctx context.Context) {
 	}
 }
 
-func killLnd(ctx context.Context) {
-	switch unitState(unitLnd) {
-	case "active", "activating", "reloading", "deactivating":
-		log.Print("killing lnd")
-		if err := systemctl(ctx, "kill", "-s", "KILL", unitLnd); err != nil {
-			log.Print(err)
+// killLightning ends both, whatever was chosen: nothing may be left running.
+func killLightning(ctx context.Context) {
+	for _, unit := range []string{unitLnd, unitCln} {
+		switch unitState(unit) {
+		case "active", "activating", "reloading", "deactivating":
+			log.Printf("killing %s", unit)
+			if err := systemctl(ctx, "kill", "-s", "KILL", unit); err != nil {
+				log.Print(err)
+			}
+			systemctl(ctx, "stop", unit)
 		}
-		systemctl(ctx, "stop", unitLnd)
 	}
 }

@@ -1,0 +1,15 @@
+# Raitaro app manifest, see apps/btcpay/app.yml.
+id: rtl
+name: Ride The Lightning
+version: 0.15.18
+description: Manages Core Lightning: channels, fees, forwards, invoices, offers and payments. It may pay.
+needs: [cln]
+follows: cln
+cluster: follow
+sync: [config, cln]
+shares: rtl-password
+password: rtl-password
+data: /data/apps/rtl
+open: http://{host}:8890/
+ports:
+  - { port: 8890, name: web, access: [tailnet] }

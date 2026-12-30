@@ -46,6 +46,7 @@ run ./fetch.sh
 if [[ -e cache/sign.key ]]; then run ./nvidia.sh cache/sign.key cache/sign.crt; else run ./nvidia.sh keys/test-secureboot.key keys/test-secureboot.crt; fi
 rm -rf cache/tree; mkdir -p cache/tree/usr/bin
 cp cache/bin/{bitcoind,bitcoin-cli,lnd,lncli,lndinit} cache/tree/usr/bin/
+cp -r cache/cln/{bin,libexec} cache/tree/usr/
 install -m 0755 cache/gate/kinko-gate cache/tree/usr/bin/kinko-gate
 cp -r cache/nvidia/tree/. cache/tree/
 # The apps (docs/apps.md) ship in the image under /opt/raitaro/apps.
@@ -56,6 +57,13 @@ mkdir -p cache/tree/opt/raitaro/store
 cp -r ../store/. cache/tree/opt/raitaro/store/
 # The pinned versions the app setup scripts read (install/versions.env).
 install -D -m 0644 ../install/versions.env cache/tree/usr/lib/raitaro/versions.env
+# The map of the Lightning network for Core Lightning on prune nodes (netmap.sh).
+if [[ -s cache/network-map.gz ]]; then
+  echo "network map of $(cat cache/network-map.date)"
+  install -D -m 0644 cache/network-map.gz cache/tree/usr/share/raitaro/network-map.gz
+else
+  echo "WARNING: no network map (./netmap.sh): Core Lightning cannot pay on a prune node" >&2
+fi
 # Whoever signs the boot image also signs the list of new versions.
 install -D -m 0644 "$(if [[ -e cache/sign.crt ]]; then echo cache/sign.crt; else echo keys/test-secureboot.crt; fi)" cache/tree/usr/lib/raitaro/release.crt
 # The certificate helper (apps/thunderhub/install-cert) goes where cert.sh

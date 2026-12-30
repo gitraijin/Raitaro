@@ -498,6 +498,9 @@ func cmpErr(err, instead error) error {
 
 func channelFile() string {
 	names, _ := filepath.Glob(lndDir + "/data/chain/bitcoin/*/channel.backup")
+	if len(names) == 0 { // with Core Lightning; encrypted with the key of the wallet
+		names, _ = filepath.Glob(clnDir + "/*/emergency.recover")
+	}
 	if len(names) == 0 {
 		return ""
 	}

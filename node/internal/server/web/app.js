@@ -127,8 +127,12 @@ $('recovery-done').addEventListener('click', e => act(e.target, async () => {
   await refresh()
 }))
 
+// The texts speak of the 24 words of lnd; Core Lightning has twelve.
+const wordCount = (text, n) => n === 24 ? text : text.replace('24 слова', n + (lang === 'uk' ? ' слів' : ' слов')).replace('24 słowa', n + ' słów').replace('24', n)
+
 async function createWallet() {
   const seed = await call('POST', '/wallet/seed')
+  document.querySelector('[data-i18n="seed.title"]').textContent = wordCount(t('seed.title'), seed.words.length)
   $('words').replaceChildren(...seed.words.map(w => Object.assign(document.createElement('li'), { textContent: w })))
   $('ask').replaceChildren(...seed.ask.map(n => {
     const label = document.createElement('label')

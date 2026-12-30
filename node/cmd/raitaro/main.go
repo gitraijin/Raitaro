@@ -23,20 +23,20 @@ const usage = `raitaro [command]
 
   status [--json]           what the node is doing (default)
   setup                     first setup, asks what it needs
-  setup --chain full|prune [--prune-gb 50] [--name NAME] [--network signet|mainnet]
+  setup --chain full|prune [--prune-gb 50] [--name NAME] [--network signet|mainnet] [--lightning lnd|cln]
                             mainnet needs --accept-test-build: real bitcoin, small amounts
   wallet                    create the Lightning wallet, shows the seed once
   wallet import DIR --old-node-is-off
                             take over an lnd that ran with bbolt (its lnddir
                             in DIR): same node, channels and funds (root)
-  wallet restore [BACKUP]   bring a lost wallet back from its 24 words and the
+  wallet restore [BACKUP]   bring a lost wallet back from its words and the
                             last channel.backup (channels close, funds return)
   wallet remove-import DIR  delete that folder once the wallet runs here (root)
   wallet import-onion DIR   take the old onion address from it (root)
   wallet channel-backup     the current channel.backup to stdout (root)
   secret set NAME           store a secret from stdin: tailscale-auth-key,
                             loki-url (root)
-  secret show NAME          thunderhub-password, loki-url (root)
+  secret show NAME          thunderhub-password, rtl-password, loki-url (root)
   connect [invoice|readonly] lndconnect links for a wallet, tailnet and Tor
                             (root; default admin = full access; --host ADDR
                             puts another address in the tailnet link)
@@ -68,6 +68,7 @@ const usage = `raitaro [command]
   cluster init              make this node the first of a cluster
   cluster invite            code for one new machine
   cluster join CODE --chain full|prune|witness --name NAME [--prune-gb 50]
+                            a cluster on mainnet needs --accept-test-build
                             run this on the new machine
   cluster switchover [NAME] make another machine the active one
   cluster remove NAME       take a (broken) machine out for good
@@ -86,7 +87,7 @@ const usage = `raitaro [command]
   use min-channel SATS|off  smallest channel peers may open (500k, 1m, ...)
   use keysend on|off        take payments without an invoice (keysend, AMP)
   use watchtower ZONES|off  run lnd's watchtower (9911) for other nodes
-  logs SERVICE [LINES]      bitcoind, lnd, postgres, etcd, tor, raitarod
+  logs SERVICE [LINES]      bitcoind, lnd, cln, postgres, etcd, tor, raitarod
   app list|install|start|stop|restart|remove|status|logs|update|dump <id>
                             run an app as a container (docs/apps.md)
   app place <id> follow|MACHINE...
@@ -246,6 +247,9 @@ func run(cmd string, args []string) error {
 		}
 		if s.Setup == nil {
 			return errors.New("the node is not set up yet")
+		}
+		if s.Setup.Lightning == "cln" {
+			return become("/usr/bin/lightning-cli", append([]string{"--lightning-dir=/data/cln", "--network=" + strings.Replace(s.Setup.Network, "mainnet", "bitcoin", 1)}, args...))
 		}
 		return become("/usr/bin/lncli", append([]string{"--lnddir=/data/lnd", "--network=" + s.Setup.Network}, args...))
 	case "console":

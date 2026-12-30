@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -105,10 +106,19 @@ type JoinRequest struct {
 	Role     string `json:"role"`
 	Key      string `json:"key"`
 	Endpoint string `json:"endpoint"`
+	// Knows: what this version can run besides lnd.
+	Knows []string `json:"knows,omitempty"`
+	// The new machine learns the network only from the answer. What a setup
+	// checks against the network goes along, and the inviting member decides
+	// before it hands out any key.
+	AcceptTestBuild bool   `json:"accept_test_build,omitempty"`
+	PruneGB         int    `json:"prune_gb,omitempty"`
+	DiskGB          uint64 `json:"disk_gb,omitempty"`
 }
 type JoinReply struct {
-	Network string  `json:"network"`
-	Cluster Cluster `json:"cluster"`
+	Network   string  `json:"network"`
+	Lightning string  `json:"lightning,omitempty"`
+	Cluster   Cluster `json:"cluster"`
 }
 
 func loadCluster() (*Cluster, error) {
@@ -213,7 +223,7 @@ func (n *Node) ClusterInit(ctx context.Context) error {
 	if err := clusterRoles(ctx, c.Secrets); err != nil {
 		return err
 	}
-	if err := systemctl(ctx, "stop", unitLnd, unitPostgres); err != nil {
+	if err := systemctl(ctx, "stop", unitLnd, unitCln, unitPostgres); err != nil {
 		return err
 	}
 	if err := n.saveCluster(c); err != nil {
@@ -236,14 +246,12 @@ func clusterRoles(ctx context.Context, s *ClusterSecrets) error {
 	return err
 }
 
-// checkClusterNetwork refuses mainnet for cluster operations: HA (the gate,
-// Patroni, failover) has not been tested on mainnet in this test build, and
-// a machine that joins takes the cluster's network only after its own setup
-// has been checked -- it would land on mainnet without ever having confirmed
-// it.
-func checkClusterNetwork(network string) error {
-	if network == "mainnet" {
-		return errors.New("a cluster is signet-only in this test build")
+// checkJoinNetwork: a machine that joins takes over the cluster's network. It
+// must not land on mainnet without having confirmed it, like in a setup of its
+// own.
+func checkJoinNetwork(network string, accepted bool) error {
+	if network == "mainnet" && !accepted {
+		return errors.New("this cluster runs on mainnet with real bitcoin, and this is a test build: get a new invitation and join with --accept-test-build")
 	}
 	return nil
 }
@@ -273,12 +281,20 @@ func (n *Node) AddMember(ctx context.Context, r JoinRequest) (*JoinReply, error)
 	if c == nil || s == nil || c.Secrets == nil {
 		return nil, errors.New("this machine cannot invite others")
 	}
-	if err := checkClusterNetwork(s.Network); err != nil {
+	if err := checkJoinNetwork(s.Network, r.AcceptTestBuild); err != nil {
 		return nil, err
+	}
+	if r.DiskGB != 0 { // older versions do not say
+		if err := checkDisk(r.Role, s.Network, r.PruneGB, r.DiskGB*1e9); err != nil {
+			return nil, err
+		}
 	}
 	probe := api.Setup{Name: r.Name, Chain: "full"}
 	if err := CheckSetup(&probe); err != nil {
 		return nil, err
+	}
+	if s.Lightning == "cln" && r.Role != "witness" && !slices.Contains(r.Knows, "cln") {
+		return nil, errors.New("this cluster runs Core Lightning, and the new machine does not know it yet: update it first")
 	}
 	host, port, err := net.SplitHostPort(r.Endpoint)
 	if err != nil || net.ParseIP(host) == nil || port != wgPort {
@@ -312,7 +328,7 @@ func (n *Node) AddMember(ctx context.Context, r JoinRequest) (*JoinReply, error)
 		out.Secrets = &sec
 	}
 	log.Printf("cluster: %s (%s) joined as %s", m.Name, m.Role, m.node())
-	return &JoinReply{Network: s.Network, Cluster: out}, nil
+	return &JoinReply{Network: s.Network, Lightning: s.Lightning, Cluster: out}, nil
 }
 
 // Join makes this new machine a member. send delivers the request to the
@@ -341,8 +357,14 @@ func (n *Node) Join(ctx context.Context, setup api.Setup, send func(JoinRequest)
 	if err := makeDirs(); err != nil {
 		return api.SetupReply{}, err
 	}
-	r, err := send(JoinRequest{Name: setup.Name, Role: role, Key: public, Endpoint: ep})
+	total, _ := disk()
+	r, err := send(JoinRequest{Name: setup.Name, Role: role, Key: public, Endpoint: ep, Knows: []string{"cln"},
+		AcceptTestBuild: setup.AcceptTestBuild, PruneGB: setup.PruneGB, DiskGB: total / 1e9})
 	if err != nil {
+		return api.SetupReply{}, err
+	}
+	// The member has checked this; the own confirmation counts all the same.
+	if err := checkJoinNetwork(r.Network, setup.AcceptTestBuild); err != nil {
 		return api.SetupReply{}, err
 	}
 	c := &r.Cluster
@@ -359,10 +381,7 @@ func (n *Node) Join(ctx context.Context, setup api.Setup, send func(JoinRequest)
 		}
 		c.Secrets.SharedFiles = nil
 	}
-	setup.Network = r.Network
-	if err := checkClusterNetwork(setup.Network); err != nil {
-		return api.SetupReply{}, err
-	}
+	setup.Network, setup.Lightning = r.Network, cmpOr(r.Lightning, "lnd")
 	if err := n.saveCluster(c); err != nil {
 		return api.SetupReply{}, err
 	}
@@ -531,6 +550,7 @@ func patroniConf(c *Cluster) ([]byte, error) {
 			// primary goes on alone; the other one can then not take over
 			// before it has caught up.
 			"synchronous_mode": true,
+			stopTimeoutKey:     stopTimeout,
 			"postgresql":       m{"use_pg_rewind": true, "use_slots": true, "parameters": m{"max_connections": 200}},
 		}},
 		"postgresql": m{
@@ -543,7 +563,7 @@ func patroniConf(c *Cluster) ([]byte, error) {
 				"rewind":      m{"username": "rewind", "password": sec.Rewind},
 			},
 			"pg_hba": []string{
-				"local all postgres peer", "local lnd lnd peer", appHBA,
+				"local all postgres peer", "local lnd lnd peer", "local cln cln peer", appHBA,
 				"host replication replicator " + c.Net + "/64 scram-sha-256",
 				"host postgres rewind " + c.Net + "/64 scram-sha-256",
 			},
@@ -724,6 +744,9 @@ func sharedFileData() map[string][]byte {
 			out[rel] = data
 		}
 	}
+	for _, network := range []string{"mainnet", "signet", "regtest"} {
+		maps.Copy(out, clnSharedData(network))
+	}
 	return out
 }
 
@@ -752,6 +775,11 @@ func writeSharedFiles(files map[string][]byte) error {
 			if _, err := WriteFile(path, data, 0o600, 0, 0); err != nil {
 				return err
 			}
+			continue
+		}
+		if ok, err := takeClnFile(name, data); err != nil {
+			return err
+		} else if ok {
 			continue
 		}
 		if macaroonRe.MatchString(name) {
@@ -847,7 +875,7 @@ func (n *Node) Switchover(ctx context.Context, target string) error {
 	n.switching.Store(true)
 	defer func() { n.handedOver.Store(false); n.switching.Store(false); n.wake() }()
 	n.handApps(ctx, c, *to)
-	if err := systemctl(ctx, "stop", unitLnd); err != nil {
+	if err := systemctl(ctx, "stop", unitLnd, unitCln); err != nil {
 		return err
 	}
 	n.handedOver.Store(true)

@@ -20,6 +20,9 @@ later, or only at a cost. They are shown again at the moment you choose.
   a new wallet.
 - **In a cluster, every machine that holds the wallet runs the same Lightning
   software.** They share one database.
+- **Alias, smallest channel and keysend belong to one machine**, not to the
+  cluster. Set them on every machine that can take over Lightning, or they change
+  with a switchover.
 - **Never put an old Lightning database back.** It can contain channel states
   that are no longer valid, and publishing one lets the other side take the whole
   channel. After a total loss the way back is the seed plus the channel backup.
@@ -32,6 +35,29 @@ later, or only at a cost. They are shown again at the moment you choose.
   address it pays out to. From there it has to be sent on.
 - The Lightning database is Postgres from the start, also on a single machine.
   Core Lightning cannot move to Postgres later.
+
+- **Core Lightning is new here.** It shows received coins only after one
+  confirmation, looks for new blocks every 30 seconds, and wants 25,000 sat of its
+  own on-chain before a hardware wallet can pay for a channel. ThunderHub and
+  LNDg work only with lnd; for Core Lightning there is Ride The Lightning.
+- **BTCPay and private channels:** a shop on a node that has only private channels must
+  turn on "Include hop hints for private channels in the Lightning invoice" in its
+  Lightning settings, or nobody finds the way to pay.
+- **After a forced closing a new channel with the same lnd peer may fail** for a long
+  time: the peer keeps asking for a channel Core Lightning does not know, and that ends
+  the connection. Channels with other peers are not affected.
+- **Restoring a Core Lightning wallet** takes its 12 words, the channel backup and
+  a scan of the blocks since the first wallet of this kind could exist. A prune
+  node asks its peers for the blocks it no longer has, which takes longer.
+- **Core Lightning on a prune node pays with a map from the image.** It checks other
+  people's channels in blocks such a node no longer has. Each image brings a checked
+  map of the network, taken over once at the next start; newer channels it checks
+  itself as long as their blocks are there. With an old image, or on a machine that
+  was standby for weeks, some ways are missing. Receiving does not need the map.
+- **lnd on a prune node does not check other people's channels** (`routing.assumechanvalid`):
+  it would need the old block of each. Its map of the network is complete after about
+  half an hour, but holds some closed channels too, so a payment can take another try.
+  The node's own channels are watched on the chain as everywhere. A full node checks all.
 
 ## Blocks
 
@@ -69,10 +95,14 @@ later, or only at a cost. They are shown again at the moment you choose.
 - **A machine is never copied to make another one.** Two machines with one
   identity are exactly what the cluster prevents. New machines join with an
   invitation.
-- **A cluster is signet-only in this test build.** Inviting and joining
-  refuse mainnet: HA has not been tested on mainnet, and a machine that
-  joins takes the cluster's network after its own setup was checked.
+- **A cluster on mainnet is new.** Two test clusters, one with lnd and
+  one with Core Lightning, have paid, been paid, updated and switched over there for a
+  few days; only single nodes have run for long. Every machine that joins confirms
+  real bitcoin itself (`--accept-test-build`). Keep the amounts small.
 
+- **The clock has to be right.** Raitaro sets it from the network. If it is two
+  hours ahead, lnd takes the chain for outdated and waits until the clock is
+  right again.
 - **An app that moves with Lightning can lose its last 30 seconds** when the active
   machine fails without warning. A planned switch loses nothing. BTCPay loses
   nothing either way, its data is in the replicated database; only a plugin or a

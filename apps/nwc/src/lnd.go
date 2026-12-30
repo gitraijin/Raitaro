@@ -61,13 +61,15 @@ func newLND(c *Config) (*LND, error) {
 	return &LND{base: strings.TrimRight(c.LNDREST, "/"), macaroon: hex.EncodeToString(mac), http: &http.Client{Transport: tr}}, nil
 }
 
-// lndError carries lnd's message ("invoice expired", "insufficient balance", ...).
-type lndError struct {
+// nodeError is a no from the node with its message ("invoice expired", "insufficient balance", ...).
+type nodeError struct {
 	Status  int
 	Message string
 }
 
-func (e *lndError) Error() string { return fmt.Sprintf("lnd: %s (http %d)", e.Message, e.Status) }
+func (e *nodeError) Error() string {
+	return fmt.Sprintf("the node says: %s (http %d)", e.Message, e.Status)
+}
 
 func (l *LND) do(ctx context.Context, method, path string, body any, out any) error {
 	var rd io.Reader
@@ -94,7 +96,7 @@ func (l *LND) do(ctx context.Context, method, path string, body any, out any) er
 		if e.Message == "" {
 			e.Message = strings.TrimSpace(string(b))
 		}
-		return &lndError{res.StatusCode, e.Message}
+		return &nodeError{res.StatusCode, e.Message}
 	}
 	if out != nil {
 		return json.Unmarshal(b, out)
@@ -185,7 +187,7 @@ func readFinal(r io.Reader) (Payment, error) {
 			continue
 		}
 		if msg.Error != nil {
-			return last, &lndError{200, msg.Error.Message}
+			return last, &nodeError{200, msg.Error.Message}
 		}
 		if msg.Result == nil {
 			continue
@@ -254,7 +256,7 @@ func (l *LND) stream(ctx context.Context, method, path string, body any) (Paymen
 			Message string `json:"message"`
 		}
 		json.Unmarshal(b, &e)
-		return Payment{}, &lndError{res.StatusCode, e.Message}
+		return Payment{}, &nodeError{res.StatusCode, e.Message}
 	}
 	return readFinal(res.Body)
 }

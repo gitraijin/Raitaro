@@ -131,7 +131,7 @@ func AppPorts(id string, manifest []byte) ([]Port, error) {
 // static rules or the gate guard.
 var reserved = map[int]string{
 	22: "ssh", 443: "the web app", 8080: "lnd REST", 9911: "lnd's watchtower", 8331: "the gate", 8332: "bitcoind RPC",
-	9049: "the gate", 9735: "the gate", 9736: "lnd", 10009: "lnd gRPC",
+	9049: "the gate", 9735: "the gate", 9736: "lnd", 10009: "lnd gRPC", 3010: "Core Lightning REST",
 	2379: "etcd", 2380: "etcd", 5432: "Postgres", 7446: "the peer API", 7448: "updates", 8008: "Patroni",
 }
 

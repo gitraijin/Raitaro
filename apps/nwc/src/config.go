@@ -10,7 +10,7 @@ import (
 // Config is /etc/raitaro-nwc/config.json (in the container). Everything has a
 // default except the relay address apps are told to use.
 type Config struct {
-	// Name shown to apps (get_info alias falls back to lnd's alias).
+	// Name shown to apps (get_info alias falls back to the node's alias).
 	Name string `json:"name"`
 	// Listen is where the built-in relay listens, e.g. ":7447".
 	Listen string `json:"listen"`
@@ -26,13 +26,19 @@ type Config struct {
 	LNDCert     string `json:"lnd_cert"`
 	LNDMacaroon string `json:"lnd_macaroon"`
 
+	// Core Lightning's REST instead, when it is set: its ca.pem and a rune for the
+	// methods in cln.go.
+	CLNREST string `json:"cln_rest"`
+	CLNCert string `json:"cln_cert"`
+	CLNRune string `json:"cln_rune"`
+
 	// StateDir keeps the service key, connections and the payment log.
 	StateDir string `json:"state_dir"`
 
 	// Routing fee limit for each payment: FeePPM of the amount, at least FeeMinSat.
 	FeePPM    int64 `json:"fee_limit_ppm"`
 	FeeMinSat int64 `json:"fee_limit_min_sat"`
-	// PayTimeout in seconds that lnd may spend on one payment.
+	// PayTimeout in seconds that the node may spend on one payment.
 	PayTimeout int `json:"pay_timeout_seconds"`
 }
 

@@ -94,11 +94,15 @@ func writeMetrics(path, text string) error {
 func collectMetrics(ctx context.Context, s *api.Setup) string {
 	m := &metrics{}
 	bitcoinMetrics(ctx, m)
-	lndMetrics(ctx, m, s.Network)
+	if s.Lightning == "cln" {
+		clnMetrics(ctx, m, s.Network)
+	} else {
+		lndMetrics(ctx, m, s.Network)
+		wtclientMetrics(ctx, m)
+	}
 	electrumMetrics(ctx, m, s.Electrum)
 	counterMetrics(m)
 	containerMetrics(ctx, m)
-	wtclientMetrics(ctx, m)
 	for _, id := range installedApps(appsDir, appConfigRoot) {
 		appMetrics(ctx, m, id)
 	}
@@ -371,7 +375,7 @@ func parseConnCounters(js []byte) []connCount {
 	return cs
 }
 
-// installedApps are the apps with an .env, as lndFollowers sees them.
+// installedApps are the apps with an .env, as lightningFollowers sees them.
 func installedApps(apps, conf string) []string {
 	var ids []string
 	entries, _ := os.ReadDir(apps)

@@ -1,0 +1,26 @@
+[Unit]
+Description=Core Lightning
+# Only raitarod starts it, and only where it may run (node/internal/node/lease.go):
+# Core Lightning itself does not notice a second one on the same database.
+# So no Restart= here and no [Install].
+After=bitcoind.service raitaro-postgres.service tor.service
+RequiresMountsFor=/data
+ConditionPathExists=/data/cln/config
+# Without the key it would make a new one.
+ConditionPathExistsGlob=/data/cln/*/hsm_secret
+
+[Service]
+User=cln
+Group=cln
+# The copy on a standby is old. Core Lightning writes it anew from the database, but
+# only if it is not there.
+ExecStartPre=/bin/sh -c 'rm -f /data/cln/*/emergency.recover'
+ExecStart=/usr/bin/lightningd --lightning-dir=/data/cln
+TimeoutStopSec=120
+UMask=0027
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=/data/cln
+ProtectHome=yes
+NoNewPrivileges=yes

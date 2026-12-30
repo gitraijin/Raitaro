@@ -1,7 +1,7 @@
 #!/bin/sh
 # Raitaro NWC app setup, run as root by "raitaro app install nwc".
-# Needs the lnd wallet: the relay's macaroon is baked from lnd's admin
-# macaroon. The image root is read-only, so the app's data lives under
+# Needs the Lightning wallet: the relay's macaroon is baked from lnd's admin
+# macaroon; with Core Lightning it is a rune. The image root is read-only, so the app's data lives under
 # /data/apps/nwc and its root-owned configuration under /data/raitaro/apps/nwc.
 set -eu
 . /usr/lib/raitaro/app-common.sh
@@ -15,8 +15,9 @@ port=7447
 old=$(jq -r .relay_url $DATA/nwc/config.json 2>/dev/null | sed 's#^wss*://##; s#[:/].*##') || true
 host=$(app_name nwc "$old" nwc.raijinhub.com $DATA/nwc/tls)
 network=$(jq -r .network /var/lib/raitaro/node.json 2>/dev/null || echo mainnet)
+cln=$(cln_home)
 admin=/data/lnd/data/chain/bitcoin/$network/admin.macaroon
-[ -f "$admin" ] || { echo "nwc needs the lnd wallet first: raitaro wallet" >&2; exit 1; }
+[ -n "$cln" ] || [ -f "$admin" ] || { echo "nwc needs the Lightning wallet first: raitaro wallet" >&2; exit 1; }
 
 app_user nwc $DATA/nwc
 install -d -m 0755 $DATA/nwc
@@ -30,17 +31,27 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 # A standby of a cluster has no lnd to bake it; it gets the copy of the active
 # machine, or runs this again when it takes over before that.
-if [ ! -s $DATA/nwc/lnd/nwc.macaroon ] && [ -z "${RAITARO_STANDBY:-}" ]; then
+if [ -n "$cln" ]; then
+  # The methods of src/cln.go: pay and make invoices, see balance and node info.
+  methods='[["method=getinfo","method=decode","method=listpeerchannels","method=xpay","method=listpays","method=invoice","method=listinvoices"]]'
+  cln_rune $DATA/nwc/lnd nwc "$methods" nwc
+elif [ ! -s $DATA/nwc/lnd/nwc.macaroon ] && [ -z "${RAITARO_STANDBY:-}" ]; then
   lncli --lnddir=/data/lnd --macaroonpath="$admin" bakemacaroon \
     offchain:read offchain:write invoices:read invoices:write info:read --save_to "$work/nwc.macaroon"
   install -m 0640 -o root -g nwc "$work/nwc.macaroon" $DATA/nwc/lnd/nwc.macaroon
 fi
-install -m 0640 -o root -g nwc /data/lnd/tls.cert $DATA/nwc/lnd/tls.cert
+[ -n "$cln" ] || install -m 0640 -o root -g nwc /data/lnd/tls.cert $DATA/nwc/lnd/tls.cert
 
 # The service does not start without a certificate, so it makes one until a real
 # one is pushed (install-cert). Wallets on phones refuse this one.
 app_cert $DATA/nwc/tls "$host" nwc || true
 
+node='"lnd_rest": "https://127.0.0.1:8080",
+  "lnd_cert": "/lnd/tls.cert",
+  "lnd_macaroon": "/lnd/nwc.macaroon"'
+[ -z "$cln" ] || node='"cln_rest": "https://127.0.0.1:3010",
+  "cln_cert": "/lnd/ca.pem",
+  "cln_rune": "/lnd/nwc.rune"'
 if [ ! -s $DATA/nwc/config.json ]; then
   cat > "$work/config.json" <<EOF
 {
@@ -48,9 +59,7 @@ if [ ! -s $DATA/nwc/config.json ]; then
   "relay_url": "wss://$host:$port",
   "tls_cert": "/tls/fullchain.pem",
   "tls_key": "/tls/privkey.pem",
-  "lnd_rest": "https://127.0.0.1:8080",
-  "lnd_cert": "/lnd/tls.cert",
-  "lnd_macaroon": "/lnd/nwc.macaroon",
+  $node,
   "state_dir": "/data",
   "fee_limit_ppm": 10000,
   "fee_limit_min_sat": 10,

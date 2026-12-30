@@ -44,7 +44,7 @@ func LightningMoves(action string) bool {
 
 func (n *Node) Lightning(ctx context.Context, action string, in api.LightningRequest) (any, error) {
 	s, c := n.Setup(), n.Cluster()
-	if s == nil || s.Chain == "witness" || s.Lightning == "cln" {
+	if s == nil || s.Chain == "witness" {
 		return nil, errors.New("this machine cannot do that")
 	}
 	// Closing the page does not stop what has begun.
@@ -74,10 +74,14 @@ func (n *Node) localLightning(ctx context.Context, action string, in api.Lightni
 	if n.Cluster() != nil && !n.leads() {
 		return nil, errors.New("no machine is active right now")
 	}
-	l := lnd{ctx: ctx, macaroon: macaroonDir(n.Setup().Network) + "/admin.macaroon"}
 	if LightningMoves(action) {
 		log.Printf("lightning: %s, from the desktop", action) // what and to whom is nobody's business
 	}
+	s := n.Setup()
+	if s.Lightning == "cln" {
+		return n.clnLightning(cln{ctx, s.Network}, action, in)
+	}
+	l := lnd{ctx: ctx, macaroon: macaroonDir(s.Network) + "/admin.macaroon"}
 	switch action {
 	case "view":
 		v, err := l.view()

@@ -4,6 +4,10 @@ After=network.target systemd-tmpfiles-setup.service data.mount nftables.service
 Wants=data.mount
 
 [Service]
+CPUWeight=1000
+IOWeight=1000
+# Kept in memory when bitcoind needs a lot; system.slice.d has the sum.
+MemoryMin=128M
 Type=notify
 ExecStart=/usr/bin/raitarod
 Restart=always

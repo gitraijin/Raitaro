@@ -318,6 +318,9 @@ func lndConf(s *api.Setup, alias, rpcPassword string, onion ...string) string {
 	// most expire unpaid.
 	p("gc-canceled-invoices-on-startup=true")
 	p("gc-canceled-invoices-on-the-fly=true")
+	// Looking through blocks for the wallet's money, btcwallet warns about
+	// every taproot input: thousands of lines a second, and it takes more than twice as long.
+	p("debuglevel=info,BTWL=error")
 	p("wallet-unlock-password-file=/data/lnd/.wallet-password")
 	p("wallet-unlock-allow-create=true")
 	p("\n[Bitcoin]")
@@ -347,6 +350,17 @@ func lndConf(s *api.Setup, alias, rpcPassword string, onion ...string) string {
 	// asks for one; both were on before the image (rootfs/etc/lnd/lnd.conf).
 	p("protocol.wumbo-channels=true")
 	p("protocol.simple-taproot-chans=true")
+	if s.Chain == "prune" {
+		// To check other people's channels lnd needs the old block of each.
+		// A prune node has to get them from other nodes, gigabytes of them:
+		// it stopped at 3,200 of 25,000 channels and could not find the way to
+		// many receivers. Unchecked it has them all in half an hour, some of
+		// them closed ones, which costs a payment another try. lnd advises
+		// against this with bitcoind; the node's own channels are watched
+		// on the chain either way.
+		p("\n[routing]")
+		p("routing.assumechanvalid=true")
+	}
 	p("\n[wtclient]")
 	// Back up channel states to watchtowers, once one is added:
 	// raitaro ln wtclient add PUBKEY@HOST. Without a tower this does nothing.
