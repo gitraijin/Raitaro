@@ -354,8 +354,16 @@ def disk_and_clock():
     for what, step in (("90 minutes ahead", 5400), ("90 minutes back", -5400)):
         for vm in (active(), other(active())):
             role = "active machine" if vm is active() else "standby"
+            boot = vm.ssh("cat /proc/sys/kernel/random/boot_id")
             vm.ssh(f"sudo date -s @$(( $(date +%s) + {step} ))")
             time.sleep(25)  # longer than the lease lives
+            # Patroni plans its rounds by the clock. Set back in the middle of a
+            # round, it sleeps until the lease is gone or the watchdog resets the
+            # machine. bitcoind then no longer knows whom to ask on regtest.
+            vm.wait_ssh()
+            if vm.ssh("cat /proc/sys/kernel/random/boot_id") != boot:
+                print(f"     clock of the {role} {what}: {vm.name} was reset", flush=True)
+                join_chain(vm)
             healthy(f"clock of the {role} {what}", active())
             all_in_sync()
     # Little room is enough to hand over, long before anything fails.

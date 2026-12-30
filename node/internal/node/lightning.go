@@ -393,7 +393,7 @@ func (l lnd) pay(in api.LightningRequest) (any, error) {
 	}
 	if err := l.first("POST", "/v2/router/send", req, &x); err != nil {
 		if strings.HasPrefix(err.Error(), "lnd: ") {
-			return nil, err // it did not begin
+			return nil, lndPayError(err) // it did not begin
 		}
 		return nil, errUnsure
 	}
@@ -412,6 +412,19 @@ func (l lnd) pay(in api.LightningRequest) (any, error) {
 		return nil, errors.New("the payment took too long and was given up")
 	}
 	return nil, errors.New("the payment failed")
+}
+
+var errOnItsWay = errors.New("this payment is still on its way")
+
+// lndPayError: why lnd does not begin with a payment it knows already.
+func lndPayError(err error) error {
+	switch {
+	case strings.Contains(err.Error(), "payment is in transition"):
+		return errOnItsWay
+	case strings.Contains(err.Error(), "invoice is already paid"):
+		return errors.New("this invoice is already paid")
+	}
+	return err
 }
 
 // first calls something that answers bit by bit, and takes the first bit.

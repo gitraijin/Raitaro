@@ -519,6 +519,10 @@ func clnPayError(e *clnError) error {
 	if strings.HasPrefix(e.Message, "Already paid") {
 		return errors.New("this invoice is already paid")
 	}
+	// Code 200 stands for other things as well.
+	if strings.Contains(e.Message, "still in progress") {
+		return errOnItsWay
+	}
 	switch e.Code {
 	case 203:
 		return errors.New("the receiver does not take this payment")

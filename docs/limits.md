@@ -81,11 +81,19 @@ later, or only at a cost. They are shown again at the moment you choose.
 - **A standby takes over even if its bitcoind is still syncing.** The database is
   safe there, but Lightning waits until the sync is done. Until a new machine has
   caught up, do not restart the active one, or switch back afterwards.
+- **Free blocks are given back once a week** (`fstrim.timer`), to an SSD or to the host
+  of a virtual machine; there the disk of the machine has to pass it on (`discard=unmap`
+  in QEMU). An encrypted disk does not: which blocks are free would show from outside.
+- **Disk encryption gets one try**, on the first restart after the setup. If it fails, the
+  node stays plain and the desktop says so. Up to 0.5.7 it could fail without a word, and
+  the next restart then erased the data: update such a node directly, without a restart before.
 - **A machine needs a disk of at least 24 GB**, a witness too: two copies of the
   system, logs and data. With less it stops at the first boot.
 
 ## Cluster
 
+- **A clock that is set back by a long way** can take the active machine out for a moment, or
+  restart it. The other one takes over; two never run at once.
 - **Every machine that can take over Lightning holds the wallet's keys.** On a
   rented server the provider could read them.
 - **A witness holds no keys, but it has to be trusted.** Whoever controls it can

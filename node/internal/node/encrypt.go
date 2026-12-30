@@ -13,8 +13,14 @@ package node
 //
 // The secrets (the recovery key and, for the modes that need them, the
 // passphrase or PIN) travel in a file on the plain /var for that one boot and
-// are deleted once the encryption is done; they never sit on the ESP, where
+// are deleted before the work begins; they never sit on the ESP, where
 // anyone could read them.
+//
+// The encryption formats /data, so it gets exactly one try: on the boot right
+// after the setup, when the node is still empty. If it does not happen then,
+// the plan is dropped and the desktop says that the disks are not encrypted.
+// Up to 0.5.7 a failed plan stayed and ran on the next boot, over the wallet
+// and the channels that had come to /data by then.
 
 import (
 	"crypto/rand"
@@ -25,6 +31,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"raitaro/internal/api"
@@ -34,6 +41,7 @@ const (
 	encryptConf     = "/boot/raitaro-encrypt.conf"
 	encryptDone     = "/boot/raitaro-encrypt-done"
 	encryptSecret   = "/var/lib/raitaro/encrypt-secret"
+	encryptFailed   = "/var/lib/raitaro/encrypt-failed" // why the disks are plain although the setup was to encrypt them
 	encryptStageDir = "/run/raitaro-var-stage"
 )
 
@@ -64,7 +72,7 @@ func stageEncryption(s *api.Setup) (string, error) {
 	if err := os.WriteFile(encryptConf, []byte(conf), 0o644); err != nil {
 		return "", fmt.Errorf("writing the plan to the ESP: %w", err)
 	}
-	secret := "mode=" + s.Encrypt + "\nrecovery=" + recovery + "\n"
+	secret := "mode=" + s.Encrypt + "\nrecovery=" + recovery + "\nboot=" + bootID() + "\n"
 	if s.EncryptPass != "" {
 		secret += "passphrase=" + s.EncryptPass + "\n"
 	}
@@ -92,6 +100,11 @@ func encryptEarly() error {
 	if err != nil {
 		return err
 	}
+	if secrets["boot"] == "" {
+		// Left behind by a version that tried again on every boot. The node
+		// may have been in use since.
+		return dropPlan(errors.New("an old plan, the node may be in use"))
+	}
 	mode := secrets["mode"]
 	switch mode {
 	case "tpm", "tpm-pin", "passphrase":
@@ -105,16 +118,22 @@ func encryptEarly() error {
 	} else if ok {
 		return writeDone()
 	}
-	if err := os.MkdirAll(encryptStageDir, 0o700); err != nil {
+	// One try, whatever happens from here on, a power cut included.
+	if err := os.Remove(encryptSecret); err != nil {
 		return err
 	}
+	syscall.Sync()
+	if err := os.MkdirAll(encryptStageDir, 0o700); err != nil {
+		return errors.Join(err, dropPlan(err))
+	}
 	if err := run("", "cp", "-a", "/var/.", encryptStageDir+"/"); err != nil {
-		return fmt.Errorf("staging /var: %w", err)
+		return errors.Join(fmt.Errorf("staging /var: %w", err), dropPlan(err))
 	}
 	if err := encryptPartsWork(secrets, mode); err != nil {
 		// Best effort: put the machine back on something usable, so the
-		// journal can tell what happened and the setup can be run again.
+		// journal can tell what happened.
 		recoverMounts()
+		err = errors.Join(err, dropPlan(err))
 		startHolders()
 		return err
 	}
@@ -123,9 +142,40 @@ func encryptEarly() error {
 		startHolders()
 		return err
 	}
-	os.Remove(encryptSecret)
 	startHolders()
 	return writeDone()
+}
+
+// dropPlan gives the encryption up for good, as long as nothing was formatted:
+// the machine stays plain, and the reason is kept for the desktop.
+func dropPlan(why error) error {
+	for _, p := range encryptParts {
+		if ok, err := isLUKS(p[0]); err != nil || ok {
+			return err // the generator needs the plan to open it
+		}
+	}
+	_, err := WriteFile(encryptFailed, []byte(why.Error()+"\n"), 0o600, 0, 0)
+	for _, f := range []string{encryptSecret, encryptConf} {
+		if e := os.Remove(f); e != nil && !errors.Is(e, os.ErrNotExist) {
+			err = errors.Join(err, e)
+		}
+	}
+	return err
+}
+
+// dropStalePlan runs when raitarod starts. A plan of an earlier boot is one that
+// was not carried out: the unit takes the secrets away before it begins.
+func dropStalePlan() error {
+	secrets, err := readSecrets()
+	if errors.Is(err, os.ErrNotExist) || err == nil && secrets["boot"] == bootID() {
+		return nil // none, or the machine is about to reboot for it
+	}
+	return dropPlan(errors.New("the machine started without encrypting its disks"))
+}
+
+func bootID() string {
+	b, _ := os.ReadFile("/proc/sys/kernel/random/boot_id")
+	return strings.TrimSpace(string(b))
 }
 
 // encryptHolders are the units that keep /var busy this early: journald
@@ -164,7 +214,7 @@ func encryptPartsWork(secrets map[string]string, mode string) error {
 	umountState := map[string]string{}
 	// /boot: not encrypted itself, but it sits on the same disk; nothing
 	// takes an exclusive open of the ESP, so a plain umount is enough.
-	if err := run("", "umount", "/boot"); err != nil && !strings.Contains(err.Error(), "not mounted") {
+	if err := umountWait("/boot"); err != nil && !strings.Contains(err.Error(), "not mounted") {
 		return fmt.Errorf("unmounting /boot: %w", err)
 	}
 	// Everything on this disk has to come off before an exclusive open can
@@ -259,13 +309,32 @@ func recoverMounts() {
 	}
 }
 
+// umountWait unmounts, and gives a mount that is busy up to ten seconds: /boot
+// is an automount, and this early something may be mounting it right now.
+func umountWait(where string) error {
+	return retryBusy(20, 500*time.Millisecond, func() error { return run("", "umount", where) })
+}
+
+func retryBusy(times int, pause time.Duration, try func() error) error {
+	var err error
+	for i := range times {
+		if i > 0 {
+			time.Sleep(pause)
+		}
+		if err = try(); err == nil || !strings.Contains(err.Error(), "busy") {
+			break
+		}
+	}
+	return err
+}
+
 // umountEverywhere unmounts a mount point in the running system and in every
 // mount namespace that still holds a copy of the partition: systemd units
 // with a private mount namespace copied the tree while the partitions were
 // mounted, and those copies pin the partition against an exclusive open --
 // wherever in the namespace they sit.
 func umountEverywhere(where, dev string) error {
-	err := run("", "umount", where)
+	err := umountWait(where)
 	if err != nil && !strings.Contains(err.Error(), "not mounted") {
 		return err
 	}
@@ -422,6 +491,7 @@ func luksFormatRetry(dev, recovery string, umountState map[string]string) error 
 	for attempt := range 3 {
 		if attempt > 0 {
 			time.Sleep(time.Duration(attempt*2) * time.Second)
+			run("", "umount", "/boot") // the automount may have brought it back
 		}
 		if err = luksFormat(dev, recovery); err == nil {
 			return nil

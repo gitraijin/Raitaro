@@ -19,6 +19,11 @@ def check(what, ok, detail=""):
     print(f"ok   {what}", flush=True)
 
 
+def no_failed(what):
+    units = [l.split()[0] for l in vm.ssh("systemctl list-units --failed --plain --no-legend").splitlines()]
+    check(what, not units, "\n".join(f"{u}:\n" + vm.ssh(f"sudo journalctl -b -u {u} --no-pager -o short-monotonic | tail -12", check=False) for u in units))
+
+
 vm = VM("encrypt", IMAGE, ram=2560, ssh=2227, web=4445, tpm=True).start()
 try:
     vm.wait_ssh(240)
@@ -42,6 +47,8 @@ try:
           and "/dev/mapper/raitaro-data" in vm.ssh("grep ' /data ' /proc/mounts"))
     check("the encryption unit ran",
           "active" in vm.ssh("systemctl is-active raitaro-encrypt.service"))
+    order = vm.ssh("sudo journalctl -b --no-pager -o cat")
+    check("it began after bootctl was done with /boot", 0 < order.find("Finished systemd-boot-random-seed.service") < order.find("Starting raitaro-encrypt.service"))
     check("the secrets are gone from the plain disk",
           vm.ssh("test ! -e /var/lib/raitaro/encrypt-secret && echo gone") == "gone")
     vm.ssh(f"echo {recovery} | sudo cryptsetup open --test-passphrase "
@@ -49,8 +56,7 @@ try:
     check("the recovery key opens the volume", True)
     check("the node survived the encryption",
           "Enctest" in vm.ssh("sudo raitaro status", check=False))
-    check("no failed units on the encryption boot",
-          not vm.ssh("systemctl list-units --failed --plain --no-legend"))
+    no_failed("no failed units on the encryption boot")
 
     # The steady state: a reboot unlocks through the TPM, asked of nothing.
     vm.reboot()
@@ -62,9 +68,29 @@ try:
           "active" in vm.ssh("systemctl is-active systemd-cryptsetup@raitaro-var.service")
           and "active" in vm.ssh("systemctl is-active systemd-cryptsetup@raitaro-data.service"))
     check("the node is still set up", "Enctest" in vm.ssh("sudo raitaro status", check=False))
-    check("no failed units after the reboot",
-          not vm.ssh("systemctl list-units --failed --plain --no-legend"))
+    no_failed("no failed units after the reboot")
 
+finally:
+    vm.stop()
+
+# A plan that was not carried out, as versions up to 0.5.7 left it behind: it must
+# never run on a node that has been in use since, for it formats /data.
+vm = VM("encstale", IMAGE, ram=2560, ssh=2231, web=4449, tpm=True).start()
+try:
+    vm.wait_ssh(240)
+    vm.ssh("sudo raitaro setup --chain full --name Enctest --encrypt off", timeout=120)
+    vm.ssh("""sudo sh -c 'echo precious > /data/marker
+id() { blkid -s PARTUUID -o value /dev/disk/by-partlabel/raitaro-$1; }
+printf "mode=tpm\\nvar-partuuid=$(id var)\\ndata-partuuid=$(id data)\\n" > /boot/raitaro-encrypt.conf
+umask 077; printf "mode=tpm\\nrecovery=0000-1111-2222-3333-4444-5555-6666-7777\\n" > /var/lib/raitaro/encrypt-secret; sync'""")
+    for again in ("the next boot", "the boot after it"):
+        vm.reboot()
+        vm.wait_ssh(180)
+        check(f"an old plan: {again} leaves /data alone", vm.ssh("sudo cat /data/marker", check=False) == "precious"
+              and "mapper" not in vm.ssh("findmnt -no SOURCE /data"))
+        check("and the plan is gone", vm.ssh("sudo ls /boot/raitaro-encrypt.conf /var/lib/raitaro/encrypt-secret 2>/dev/null", check=False) == "")
+        check("the desktop says that the disks are plain", "not encrypted" in vm.ssh("raitaro status --json"))
+        no_failed("no failed units")
     print(f"\n{passed} checks passed")
 finally:
     vm.stop()

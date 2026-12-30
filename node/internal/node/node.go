@@ -261,6 +261,9 @@ func (n *Node) wake() {
 
 // Run keeps the services in the wanted state until ctx ends.
 func (n *Node) Run(ctx context.Context) {
+	if err := dropStalePlan(); err != nil {
+		log.Printf("the plan to encrypt the disks: %v", err)
+	}
 	go n.runLease(ctx)
 	go n.watchUpdate(ctx)
 	go n.watchLnd(ctx)
@@ -688,6 +691,9 @@ func (n *Node) Status(ctx context.Context) api.Status {
 	n.mu.Lock()
 	s.Fingerprint = n.fingerprint
 	s.Problems = append(s.Problems, n.diskProblems...)
+	if _, err := os.Stat(encryptFailed); err == nil {
+		s.Problems = append(s.Problems, "the disks are not encrypted, although the setup was to do it")
+	}
 	s.Problems = append(s.Problems, n.backupProblems...)
 	s.Problems = append(s.Problems, n.problems...)
 	n.mu.Unlock()

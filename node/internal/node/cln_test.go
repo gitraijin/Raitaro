@@ -3,6 +3,7 @@ package node
 import (
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -158,6 +159,25 @@ func TestClnConfIsRead(t *testing.T) {
 		out, err := exec.Command(bin, "--lightning-dir="+dir, "--conf="+file, "--help").CombinedOutput()
 		if err != nil || strings.Contains(string(out), "onfig file") {
 			t.Errorf("%s: %v\n%.1500s", s.Network, err, out)
+		}
+	}
+}
+
+func TestPayErrors(t *testing.T) {
+	odd := errors.New("lnd: something else")
+	for _, x := range []struct {
+		got  error
+		want string
+	}{
+		{clnPayError(&clnError{Code: 200, Message: `Unexpected injectpaymentonion error 200: {"code":200,"message":"Payment with groupid=48 still in progress, cannot retry before that completes."}`}), "this payment is still on its way"},
+		{clnPayError(&clnError{Code: 200, Message: "other"}), "Core Lightning: other"},
+		{clnPayError(&clnError{Message: "Already paid 1msat"}), "this invoice is already paid"},
+		{lndPayError(errors.New("lnd: payment is in transition")), "this payment is still on its way"},
+		{lndPayError(errors.New("lnd: invoice is already paid")), "this invoice is already paid"},
+		{lndPayError(odd), odd.Error()},
+	} {
+		if x.got.Error() != x.want {
+			t.Errorf("%q, want %q", x.got, x.want)
 		}
 	}
 }

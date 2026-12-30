@@ -127,6 +127,9 @@ The work happens on the boot after the choice, not during it: the plan lands
 on the ESP, and early on the next boot -- before the services that hold `/var`
 (journald, the network, time sync) are up -- a unit turns the plain partitions
 into LUKS volumes. `/var` cannot be reformatted under a running machine.
+This formats `/data`, so there is one try, on that boot only, while the node is
+empty: the secrets are deleted before the work begins. If it does not happen, the
+plan is dropped, and the status and the desktop say that the disks are not encrypted.
 
 | Mode | Starts alone | Protects against |
 |---|---|---|

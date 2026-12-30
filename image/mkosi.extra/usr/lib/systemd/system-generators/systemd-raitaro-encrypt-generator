@@ -87,6 +87,8 @@ Documentation=man:cryptsetup(8) man:systemd-cryptenroll(8)
 SourcePath=/boot/raitaro-encrypt.conf
 DefaultDependencies=no
 After=local-fs.target
+# They write to /boot at the same moment, and it has to come off.
+After=systemd-boot-random-seed.service systemd-boot-update.service
 Before=sysinit.target systemd-tmpfiles-setup.service
 ConditionPathExists=/var/lib/raitaro/encrypt-secret
 

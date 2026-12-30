@@ -218,6 +218,10 @@ def regtest():
             if (n := now()) != before: print("     before:", before, "\n     now:", n, flush=True)
             return n == before
 
+        check("free blocks go back to the disk every week", vm.ssh("systemctl is-active fstrim.timer", check=False) == "active")
+        vm.ssh("sudo systemctl start fstrim.service")
+        out = vm.ssh("sudo journalctl -b -u fstrim.service -o cat --no-pager")
+        check("trimming reaches /data", "/data: " in out and "trimmed" in out, out)
         vm.ssh("sudo systemctl kill -s KILL raitaro-postgres")
         time.sleep(1)
         check("Lightning stops when the database dies", vm.ssh(f"systemctl is-active {KIND}", check=False) != "active")

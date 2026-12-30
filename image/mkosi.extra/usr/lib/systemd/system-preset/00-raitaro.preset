@@ -13,4 +13,7 @@ enable qemu-guest-agent.service
 enable docker.service
 # Device files for a card of NVIDIA, if there is one.
 enable raitaro-nvidia.service
+# Once a week the disk hears what is free: an SSD stays fast, and the image of a
+# virtual machine gives the room back to its host.
+enable fstrim.timer
 disable *
