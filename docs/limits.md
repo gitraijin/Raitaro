@@ -46,6 +46,9 @@ later, or only at a cost. They are shown again at the moment you choose.
 - **After a forced closing a new channel with the same lnd peer may fail** for a long
   time: the peer keeps asking for a channel Core Lightning does not know, and that ends
   the connection. Channels with other peers are not affected.
+- **Core Lightning remembers failed payments by the time of day.** If one fails while
+  the clock is ahead, and the clock is then set right, it can refuse payments of that
+  size or more until that time has come.
 - **Restoring a Core Lightning wallet** takes its 12 words, the channel backup and
   a scan of the blocks since the first wallet of this kind could exist. A prune
   node asks its peers for the blocks it no longer has, which takes longer.
@@ -92,8 +95,6 @@ later, or only at a cost. They are shown again at the moment you choose.
 
 ## Cluster
 
-- **A clock that is set back by a long way** can take the active machine out for a moment, or
-  restart it. The other one takes over; two never run at once.
 - **Every machine that can take over Lightning holds the wallet's keys.** On a
   rented server the provider could read them.
 - **A witness holds no keys, but it has to be trusted.** Whoever controls it can

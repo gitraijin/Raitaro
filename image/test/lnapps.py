@@ -39,13 +39,16 @@ def opens(port, host):
 def btcpay(method, path, body=None, user=True):
     """BTCPay's API at the address of the cluster (or of the node, before)."""
     h = {"Content-Type": "application/json"}
-    if user: h["Authorization"] = "Basic " + base64.b64encode(b"shop@example.com:Raitaro-test-1").decode()
+    if user: h["Authorization"] = "token " + btcpay.key if btcpay.key else "Basic " + base64.b64encode(b"shop@example.com:Raitaro-test-1").decode()
     r = urllib.request.Request(f"http://{btcpay.host}:23000/api/v1{path}", method=method, headers=h, data=json.dumps(body).encode() if body is not None else None)
     try:
         with urllib.request.urlopen(r, timeout=60) as a: text = a.read().decode()
     except urllib.error.HTTPError as e:
         raise RuntimeError(f"{method} {path}: {e.code} {e.read().decode()[:400]}")
     return json.loads(text) if text else None
+
+
+btcpay.key = None
 
 
 class RTL:
@@ -166,6 +169,8 @@ def main():
     btcpay.host = one.ip
     wait("BTCPay", lambda: opens(23000, one.ip), 300)
     btcpay("POST", "/users", {"email": "shop@example.com", "password": "Raitaro-test-1", "isAdministrator": True}, user=False)
+    # BTCPay takes the password at its API for the first five minutes of an account only.
+    btcpay.key = btcpay("POST", "/api-keys", {"label": "test", "permissions": ["unrestricted"]})["apiKey"]
     store = btcpay("POST", "/stores", {"name": "Shop"})["id"]
     btcpay("PUT", f"/stores/{store}/payment-methods/BTC-LN", {"enabled": True, "config": {"connectionString": "Internal Node"}})
     if CLN:

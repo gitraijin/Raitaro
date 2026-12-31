@@ -1,13 +1,26 @@
 #!/usr/bin/python3
-"""Patroni, which also looks for new voters when it is told to read its settings again.
+"""Patroni with two changes: it looks for new voters when it is told to read its
+settings again, and it counts time with a clock that nobody can set back.
 
-By itself it asks etcd for the list of voters only every ten TTLs, 200 seconds. In a
+New voters: by itself it asks etcd for the list of voters only every ten TTLs, 200 seconds. In a
 cluster that was just made it knew nobody but the first machine until then: when that
 one failed, the others asked nobody else and none took over. raitarod reloads Patroni
 whenever a voter was added.
+
+The clock: Patroni plans its rounds, and knows how long it is the leader, by the time
+of day. When that was set back in the middle of a round, it slept until its lease was
+gone, and the active machine lost its role or was reset by the watchdog.
 """
 import sys
+import time
+import types
 
+# Patroni loads these only later, and they need the clock, too: patroni.ha knows how
+# long this machine is the leader.
+import patroni.api
+import patroni.dcs.etcd3
+import patroni.ha
+import patroni.postgresql
 from patroni.__main__ import main
 from patroni.dcs.etcd import AbstractEtcdClientWithFailover as Client
 
@@ -20,6 +33,15 @@ def reload_config(self, config):
 
 
 Client.reload_config = reload_config
+
+# Looks like the time of day, but only ever counts on from the start. CLOCK_BOOTTIME
+# also counts while the machine is suspended: a lease runs out in that time.
+ahead = time.time() - time.clock_gettime(time.CLOCK_BOOTTIME)
+steady = types.SimpleNamespace(**vars(time))
+steady.time = lambda: time.clock_gettime(time.CLOCK_BOOTTIME) + ahead
+for name, module in list(sys.modules.items()):
+    if name.startswith("patroni.") and getattr(module, "time", None) is time:
+        module.time = steady
 
 if __name__ == "__main__":
     sys.exit(main())

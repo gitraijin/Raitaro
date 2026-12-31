@@ -236,9 +236,13 @@ def main():
         except RuntimeError:
             return False  # the other side dialled first; drop it and try again
 
-    wait("a peer can dial in", lambda: swap(True), 120)
+    # Core Lightning dials again by itself at once: now and then that connection wins.
+    def inbound():
+        if not swap(True): return False
+        time.sleep(2)
+        return one.ssh("ss -Htn state established '( sport = :9735 )' | grep -c " + HOST, check=False) == "1"
+    wait("a peer can dial in", inbound, 120)
     check("a peer can dial in", True)
-    wait("the connection is inbound", lambda: one.ssh("ss -Htn state established '( sport = :9735 )' | grep -c " + HOST, check=False) == "1", 30)
     healthy("with an incoming connection", one)
     wait("the connection runs outbound", lambda: swap(False), 120)
 
@@ -354,18 +358,33 @@ def disk_and_clock():
     for what, step in (("90 minutes ahead", 5400), ("90 minutes back", -5400)):
         for vm in (active(), other(active())):
             role = "active machine" if vm is active() else "standby"
-            boot = vm.ssh("cat /proc/sys/kernel/random/boot_id")
+            runs = lambda: vm.ssh("cat /proc/sys/kernel/random/boot_id; pidof lnd lightningd || true")
+            before = runs()
             vm.ssh(f"sudo date -s @$(( $(date +%s) + {step} ))")
             time.sleep(25)  # longer than the lease lives
-            # Patroni plans its rounds by the clock. Set back in the middle of a
-            # round, it sleeps until the lease is gone or the watchdog resets the
-            # machine. bitcoind then no longer knows whom to ask on regtest.
             vm.wait_ssh()
-            if vm.ssh("cat /proc/sys/kernel/random/boot_id") != boot:
-                print(f"     clock of the {role} {what}: {vm.name} was reset", flush=True)
-                join_chain(vm)
+            check(f"clock of the {role} {what}: no restart, Lightning runs on", runs() == before)
             healthy(f"clock of the {role} {what}", active())
             all_in_sync()
+    # Set back in the middle of a round: hold the database connection that Patroni
+    # asks in every round, set the clock, let go. By the time of day Patroni would
+    # now sleep until its lease is gone (up to 0.5.8: silent for 20 seconds).
+    vm = active()
+    vm.ssh("sudo date -s @$(( $(date +%s) + 5400 ))"); time.sleep(20)
+    before = vm.ssh("cat /proc/sys/kernel/random/boot_id; pidof lnd lightningd")
+    since = float(vm.ssh("cut -d' ' -f1 /proc/uptime"))
+    held = vm.ssh("""P=$(sudo runuser -u postgres -- psql -h /run/raitaro-pg -Atc "select string_agg(pid::text,' ') from pg_stat_activity where application_name ilike 'patroni%'")
+        sudo kill -STOP $P && sleep 6 && sudo date -s @$(( $(date +%s) - 5400 )) >/dev/null; sleep 1; sudo kill -CONT $P && echo $P""")
+    check("clock set back in the middle of a round: the round was held", held)
+    time.sleep(40)
+    rounds = [float(l.split("[", 1)[1].split("]")[0]) for l in vm.ssh("sudo journalctl -b -o short-monotonic --no-pager -u raitaro-postgres | grep 'the leader with the lock'").splitlines()]
+    rounds = [r for r in rounds if r > since - 6]
+    silent = max(b - a for a, b in zip(rounds, rounds[1:]))
+    check(f"clock set back in the middle of a round: Patroni goes on ({silent:.1f}s at most between two rounds)", silent < 15 and len(rounds) > 5, rounds)
+    check("clock set back in the middle of a round: Lightning runs on", vm.ssh("cat /proc/sys/kernel/random/boot_id; pidof lnd lightningd") == before)
+    vm.ssh(f"sudo date -s @{int(time.time())}")
+    healthy("clock set back in the middle of a round", active())
+    all_in_sync()
     # Little room is enough to hand over, long before anything fails.
     vm = active()
     t = time.time()
